@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+.DS_Store
+*.user
+.env
+.env.*
+appsettings.Local.json
+appsettings.*.Local.json
+database/MS3_Database_Solution.sql
+database/seed_data.sql
