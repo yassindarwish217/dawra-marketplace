@@ -17,22 +17,29 @@ The app runs on ASP.NET Core with server-rendered HTML and role-based access con
 
 ## Run locally
 
-You need the **.NET 10 SDK**, **SQL Server**, and access to the **Databases I course SQL schema and seed**. The repository includes the project-specific helper view in [database/product-categories.sql](database/product-categories.sql). Obtain the base schema and seed from the course materials.
+### Windows quick start
 
-On a fresh SQL Server instance:
+You need the **.NET 10 SDK**, **SQL Server Express**, and the two Databases I files from the course materials.
 
-1. Run the course schema script to create the marketplace database.
-2. Update the seed script's database target to match the database you created and run it to load sample records.
-3. Select your marketplace database in SQL Server Management Studio and run [database/product-categories.sql](database/product-categories.sql).
-4. From the repository root, set the connection string and start Dawra. This example uses Windows PowerShell and local SQL Server Express with Windows authentication. Replace the database placeholder with the name created in step 1.
+- Milestone 3 database solution (`MS3_Database_Solution.sql`)
+- Milestone 2 sample data (`seed_data.sql`)
+
+From the repository root in Windows PowerShell, replace the two file paths with your local copies. The setup script creates a new `DawraDemo` database, installs the schema and sample data, and adds the [product categories view](database/product-categories.sql). It leaves the input files and existing databases alone.
 
 ~~~powershell
-$env:ConnectionStrings__Marketplace = 'Server=.\SQLEXPRESS;Database=<your-marketplace-database>;Integrated Security=True;TrustServerCertificate=True'
-dotnet restore Marketplace.csproj
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1 -SchemaPath 'C:\path\to\MS3_Database_Solution.sql' -SeedPath 'C:\path\to\seed_data.sql'
+
+$env:ConnectionStrings__Marketplace = 'Server=.\SQLEXPRESS;Database=DawraDemo;Integrated Security=True;TrustServerCertificate=True'
 dotnet run --project Marketplace.csproj --urls http://127.0.0.1:5089
 ~~~
 
-Open [http://127.0.0.1:5089/](http://127.0.0.1:5089/) and choose a role. Use the test credentials from the course materials, or register a customer, partner, or rider once the database is configured.
+Windows authentication must be able to create a database. If your SQL Server uses a different instance, pass `-Server` and update `Server=` in the connection string. To repeat setup with a separate database, pass a new `-Database` name and update `Database=` to match.
+
+Open [http://127.0.0.1:5089/](http://127.0.0.1:5089/) and choose a role. Use the sample credentials in your local seed file, or register a customer, partner, or rider.
+
+### Manual setup
+
+In a SQL Server query tool, run the course schema to create the marketplace database. Edit a local copy of the seed script so its `USE` statement points to that database, then run the seed and [database/product-categories.sql](database/product-categories.sql) against it. Set `ConnectionStrings__Marketplace` for your SQL Server instance and run the same `dotnet run` command above.
 
 ## Verification
 
