@@ -111,12 +111,12 @@ GO
                               expected_delivery_time, status, suspension_reason, partner_id, zone_id) VALUES
         (1, 'Nile Kitchen', 'Sample marketplace listing', NULL, '00:00', '00:00', 30, 'Active', NULL, 4, 1),
         (2, 'Cairo Grill', 'Sample marketplace listing', NULL, '00:00', '00:00', 40, 'Active', NULL, 5, 1),
-        (3, 'Basil Oven', 'Sample marketplace listing', NULL, '00:00', '00:00', 25, 'Active', NULL, 6, 1),
+        (3, 'Basil Pharmacy', 'Sample marketplace listing', NULL, '00:00', '00:00', 25, 'Active', NULL, 6, 1),
         (4, 'Palm Table', 'Sample marketplace listing', NULL, '00:00', '00:00', 45, 'Active', NULL, 7, 2),
         (5, 'Demo Care Pharmacy', 'Sample marketplace listing', NULL, '09:00', '21:00', 20, 'Pending', NULL, 8, 2),
-        (6, 'Demo Green Pharmacy', 'Sample marketplace listing', NULL, '10:00', '02:00', 35, 'Suspended', 'Hygiene violation', 9, 3),
+        (6, 'Green Bakery', 'Sample marketplace listing', NULL, '10:00', '02:00', 35, 'Suspended', 'Hygiene violation', 9, 3),
         (7, 'Garden Bites', 'Sample marketplace listing', NULL, '00:00', '00:00', 50, 'Active', NULL, 10, 3),
-        (8, 'Demo City Pharmacy', 'Sample marketplace listing', NULL, '10:00', '23:00', 30, 'Rejected', NULL, 24, 3);
+        (8, 'City Desserts', 'Sample marketplace listing', NULL, '10:00', '23:00', 30, 'Rejected', NULL, 24, 3);
     SET IDENTITY_INSERT dbo.Business OFF;
 
     INSERT INTO dbo.Business_Phone (business_id, phone) VALUES

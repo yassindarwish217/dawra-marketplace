@@ -38,37 +38,99 @@ public static class Shop
 
     internal static Row Profile(HttpContext context) => (Row)context.Items["ShopProfile"]!;
 
-    private static async Task<IResult> Browse(HttpContext ctx, Html html, Database db, string? keyword, string? category)
+    private static async Task<IResult> Browse(HttpContext ctx, Html html, Database db, string? keyword, string? category,
+        string? area, string? sort, string? open)
     {
         Row profile = Profile(ctx);
-        int zone = profile.Number("active_zone_id");
-        var ct = ctx.RequestAborted;
-        var categories = await db.QueryAsync("SELECT category FROM dbo.h_ProductCategories ORDER BY category", ct);
-        string content = Heading("Customer", "Browse businesses", "Find a business by name or product category.");
-        if (zone == 0) return html.Page(ctx, "Browse", content + Notice("Choose an active address to see businesses that can deliver to you.") + Link("/customer", "Manage addresses"));
-        content += "<div class='role-grid'>" + Panel("Search by name", "<form method='get' action='/shop'>" +
-            Input("Business name", "keyword", 100, extra: Value(keyword)) + "<button>Search</button></form>") +
-            Panel("Browse by category", "<form method='get' action='/shop'>" +
-                Select("Product category", "category", Options(categories, "category", "category"), category) + "<button>Browse</button></form>") + "</div>";
+        var zone = profile.Text("active_zone");
+        var address = profile.Text("active_address");
+        string content = "<div class='page-heading catalog-heading'><h1>Browse near you</h1></div>";
+        if (profile.Number("active_zone_id") == 0)
+            return html.Page(ctx, "Browse", content + Panel("Set a delivery address",
+                "<p>Choose an address to see which businesses can deliver to you.</p>" + Link("/shop/addresses", "Manage addresses", "button")));
+
         var term = keyword?.Trim();
         var selection = category?.Trim();
-        if (term?.Length > 100 || selection?.Length > 50) return html.Page(ctx, "Browse", content + Notice("That search is too long. Try a shorter name or choose a listed category."), 400);
-        List<Row> matches;
-        if (!string.IsNullOrEmpty(term))
-            matches = await db.QueryAsync("SELECT * FROM dbo.Search_Platform(@id, @keyword) ORDER BY priority, business_name", ct,
-                Int("@id", UserId(ctx)), Text("@keyword", term, 100));
-        else if (!string.IsNullOrEmpty(selection))
-            matches = await db.QueryAsync("SELECT * FROM dbo.Nearby_Businesses_By_Category(@address, @category) ORDER BY same_zone DESC, zone_avg_delivery_time, business_name",
-                ct, Int("@address", profile.Number("active_address_id")), Text("@category", selection, 50));
-        else
-            matches = await db.QueryAsync("SELECT business_id, business_name, zone_name FROM dbo.allBusinessProfiles WHERE status='Active' AND zone_name=@zone ORDER BY business_name",
-                ct, Text("@zone", profile.Text("active_zone"), 50));
-        var cards = matches.Select(b => Panel(b.Text("business_name"),
-            (b.Text("zone_name").Length == 0 ? "" : $"<p>{Encode(b.Text("zone_name"))}</p>") +
-            Link($"/shop/business/{b.Number("business_id")}", "View business")));
-        content += matches.Count == 0 ? Notice("No businesses match. Try another name or category.") : $"<div class='role-grid'>{string.Concat(cards)}</div>";
-        return html.Page(ctx, "Browse businesses", content);
+        if (term?.Length > 100 || selection?.Length > 50)
+            return html.Page(ctx, "Browse", content + Notice("Try a shorter name or choose a product category.") + Link("/shop", "Back to browse"), 400);
+
+        bool allAreas = area == "all" || (area != "local" && !string.IsNullOrEmpty(selection) && string.IsNullOrEmpty(term));
+        bool openOnly = open == "1";
+        sort = sort is "rated" or "fast" ? sort : "name";
+        var ct = ctx.RequestAborted;
+        var categories = await db.QueryAsync("SELECT category FROM dbo.h_ProductCategories ORDER BY category", ct);
+        var options = new[] { ("", "All categories") }.Concat(Options(categories, "category", "category"));
+        content += $"""
+            <div class='delivery-location'>
+                <div><span>Delivering to</span><strong>{Encode(zone)}</strong><span>{Encode(address)}</span></div>
+                {Link("/shop/addresses", "Change address", "button secondary")}
+            </div>
+            <form class='catalog-filters' method='get' action='/shop'>
+                {Input("Search businesses", "keyword", 100, "search", false, Value(term) + " placeholder='Enter a business name'")}
+                {BrowseSelect("Product category", "category", options, selection ?? "")}
+                <details class='filter-more'{(allAreas || openOnly || sort != "name" ? " open" : "")}>
+                    <summary>Area, availability &amp; sorting</summary>
+                    <div class='filter-options'>
+                        {BrowseSelect("Delivery area", "area", [("local", "My area"), ("all", "All areas")], allAreas ? "all" : "local")}
+                        {BrowseSelect("Sort by", "sort", [("name", "Name"), ("rated", "Top rated"), ("fast", "Shortest delivery estimate")], sort)}
+                        <label class='filter-check'><input type='checkbox' name='open' value='1'{(openOnly ? " checked" : "")}> Open now</label>
+                    </div>
+                </details>
+                <div class='actions'><button type='submit'>Apply filters</button>{Link("/shop", "Reset", "text-link")}</div>
+            </form>
+            """;
+
+        var matches = await db.QueryAsync("""
+            SELECT b.business_id, b.business_name, b.business_type, b.zone_name,
+                   business.expected_delivery_time, ratings.avg_rating, ratings.ratings_count, availability.is_open
+            FROM dbo.allBusinessProfiles b
+            JOIN dbo.Business business ON business.business_id = b.business_id
+            LEFT JOIN dbo.BusinessRatingsSummary ratings ON ratings.business_id = b.business_id
+            CROSS APPLY (SELECT dbo.h_IsBusinessOpen(b.opening_hour, b.closing_hour, CONVERT(time, GETDATE())) AS is_open) availability
+            WHERE b.status = 'Active'
+              AND (@all_areas = 1 OR b.zone_name = @zone)
+              AND (@open_only = 0 OR availability.is_open = 1)
+              AND (@keyword IS NULL OR CHARINDEX(@keyword, b.business_name) > 0)
+              AND (@category IS NULL OR EXISTS (
+                  SELECT 1 FROM dbo.Product p WHERE p.business_id = b.business_id
+                    AND p.is_available = 1 AND p.category = @category
+              ))
+            ORDER BY CASE WHEN b.zone_name = @zone THEN 0 ELSE 1 END,
+                     CASE WHEN @sort = 'rated' THEN ratings.avg_rating END DESC,
+                     CASE WHEN @sort = 'fast' THEN business.expected_delivery_time END,
+                     CASE WHEN @sort = 'name' AND b.business_name = @keyword THEN 0
+                          WHEN @sort = 'name' AND CHARINDEX(@keyword, b.business_name) = 1 THEN 1 ELSE 2 END,
+                     b.business_name, b.business_id;
+            """, ct, Text("@zone", zone, 50), Flag("@all_areas", allAreas), Flag("@open_only", openOnly),
+            Text("@keyword", term, 100), Text("@category", selection, 50), Text("@sort", sort, 10));
+
+        var cards = string.Concat(matches.Select(b =>
+        {
+            bool local = b.Text("zone_name") == zone;
+            bool isOpen = b.Flag("is_open");
+            string rating = b.Number("ratings_count") == 0 ? "Unrated" : $"{Number(b, "avg_rating"):0.0} / 5";
+            string url = $"/shop/business/{b.Number("business_id")}";
+            return $"""
+                <article class='store-card{(b.Text("business_type") == "Pharmacy" ? " pharmacy" : "")}'>
+                    <div class='store-card-top'><span>{Encode(b.Text("business_type"))}</span>
+                        <span class='store-status{(isOpen ? " open" : "")}'>{(isOpen ? "Open" : "Closed")}</span></div>
+                    <h3><a href='{url}'>{Encode(b.Text("business_name"))}</a></h3>
+                    <p>{Encode(b.Text("zone_name"))} · {Encode(rating)}</p>
+                    <div class='store-card-foot'><span>{(local ? $"Est. {b.Number("expected_delivery_time")} min" : "Outside your delivery area")}</span>
+                        {Link(url, "View store", "text-link")}</div>
+                </article>
+                """;
+        }));
+        content += $"<section aria-labelledby='store-results'><h2 id='store-results'>{matches.Count} {(matches.Count == 1 ? "store" : "stores")}</h2>" +
+            (matches.Count == 0 ? Panel("No matching stores", "<p>Try another name, area, or category.</p>" + Link("/shop", "Reset filters")) :
+                $"<div class='role-grid catalog-grid'>{cards}</div>") + "</section>";
+        return html.Page(ctx, "Browse stores", content);
     }
+
+    private static string BrowseSelect(string label, string name, IEnumerable<(string Value, string Label)> options, string selected) =>
+        $"<label>{Encode(label)}<select name='{Encode(name)}'>" +
+        string.Concat(options.Select(option => $"<option value='{Encode(option.Value)}'{(option.Value == selected ? " selected" : "")}>{Encode(option.Label)}</option>")) +
+        "</select></label>";
 
     private static async Task<IResult> Business(HttpContext ctx, Html html, Database db, int id)
     {

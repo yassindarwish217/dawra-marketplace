@@ -49,17 +49,20 @@ public static class Accounts
         return html.Page(context, "Local delivery marketplace", """
             <section class='hero' aria-labelledby='hero-title'>
               <div class='hero-copy'>
-                <p class='eyebrow'>Local delivery marketplace</p>
-                <h1 id='hero-title'>Good things.<br><em>Close by.</em></h1>
-                <p class='hero-description'>Order from neighborhood restaurants and pharmacies and follow your delivery to the door.</p>
-                <a class='button' href='#roles'>Choose your role <span aria-hidden='true'>↓</span></a>
+                <p class='eyebrow'>Neighborhood delivery</p>
+                <h1 id='hero-title'>Shop close<br>to home.</h1>
+                <p class='hero-description'>Find nearby restaurants and pharmacies, place an order, and track delivery to your door.</p>
+                <div class='hero-actions'>
+                  <a class='button' href='/login/customer'>Shop as a customer <span aria-hidden='true'>↗</span></a>
+                  <a class='hero-link' href='/register/customer'>Create an account</a>
+                </div>
               </div>
               <div class='hero-media'>
                 <img src='/images/neighborhood-delivery.jpg' width='1200' height='900' fetchpriority='high' alt='A courier carrying an orange delivery bag past a neighborhood market.'>
               </div>
             </section>
             <section class='role-section' id='roles' aria-labelledby='roles-title'>
-              <h2 id='roles-title'>How are you using Dawra?</h2>
+              <div class='section-heading'><h2 id='roles-title'>Choose a workspace</h2></div>
             """ + $"<div class='role-grid landing-roles'>{cards}</div></section>");
     }
 

@@ -19,16 +19,42 @@ internal static class CustomerOrders
     private static Task<List<Row>> Orders(HttpContext ctx, Database db) => db.QueryAsync(
         "SELECT * FROM dbo.My_Order_History(@customer) ORDER BY order_date DESC, order_id DESC", ctx.RequestAborted, Int("@customer", UserId(ctx)));
 
-    private static async Task<IResult> History(HttpContext ctx, Html html, Database db)
+    private static async Task<IResult> History(HttpContext ctx, Html html, Database db, string? filter)
     {
         var orders = await Orders(ctx, db);
-        var content = Heading("Customer", "My orders", "Open an order to see the status of each delivery.") + Message(ctx, ("placed", "Order placed."));
-        if (orders.Count == 0) return html.Page(ctx, "My orders", content + Panel("No orders yet", Link("/shop", "Browse businesses", "button")));
-        foreach (var order in orders)
-            content += Panel($"Order {order.Number("order_id")}",
-                $"<p class='status'>{Encode(order.Text("status"))}</p><p>{Encode(Format(order.GetValueOrDefault("order_date")))} · {EGP(Number(order, "total_amount"))}</p>" +
-                Link($"/shop/orders/{order.Number("order_id")}", "View order"));
-        return html.Page(ctx, "My orders", content);
+        filter = filter is "active" or "past" ? filter : "all";
+        bool IsPast(Row order) => order.Text("status") is "Delivered" or "Cancelled";
+        var filtered = filter switch
+        {
+            "active" => orders.Where(order => !IsPast(order)),
+            "past" => orders.Where(IsPast),
+            _ => orders
+        };
+        string Tab(string key, string label, int count) =>
+            $"<a href='/shop/orders{(key == "all" ? "" : $"?filter={key}")}'{(filter == key ? " aria-current='page'" : "")}>{label} <span>{count}</span></a>";
+
+        int past = orders.Count(IsPast);
+        var content = Heading("Customer", "My orders", "Track active deliveries and revisit past orders.") + Message(ctx, ("placed", "Order placed.")) +
+            $"<nav class='order-tabs' aria-label='Order history filters'>{Tab("all", "All orders", orders.Count)}{Tab("active", "Active", orders.Count - past)}{Tab("past", "Past", past)}</nav>";
+        var cards = string.Concat(filtered.Select(order =>
+        {
+            int id = order.Number("order_id");
+            return $"""
+                <article class='order-card'>
+                    <div><h2>Order {id}</h2><p>{Encode(Format(order.GetValueOrDefault("order_date")))}</p></div>
+                    <span class='status'>{Encode(order.Text("status"))}</span>
+                    <strong>{EGP(Number(order, "total_amount"))}</strong>
+                    {Link($"/shop/orders/{id}", "View order")}
+                </article>
+                """;
+        }));
+        if (cards.Length == 0)
+        {
+            var title = filter switch { "active" => "No active orders", "past" => "No past orders", _ => "No orders yet" };
+            return html.Page(ctx, "My orders", content + Panel(title, Link("/shop", "Browse businesses", "button")));
+        }
+
+        return html.Page(ctx, "My orders", content + $"<div class='order-list'>{cards}</div>");
     }
 
     private static Task<List<Row>> Parts(HttpContext ctx, Database db, int id) => db.QueryAsync(

@@ -63,10 +63,13 @@ internal static class Flow
 
     public static string Navigation(HttpContext context)
     {
-        if (context.User.IsInRole("Customer")) return "<a href='/shop'>Browse</a><a href='/shop/cart'>Cart</a><a href='/shop/orders'>Orders</a><a href='/shop/favorites'>Favorites</a>";
-        if (context.User.IsInRole("Partner")) return "<a href='/partner/manage'>Manage business</a><a href='/partner/reports'>Reports</a>";
-        if (context.User.IsInRole("Rider")) return "<a href='/rider/reports'>Reports</a>";
-        if (context.User.IsInRole("Admin")) return "<a href='/admin/manage'>Manage</a><a href='/admin/reports'>Reports</a>";
+        string Item(string url, string label) => NavLink(context, url, label);
+        if (context.User.IsInRole("Customer"))
+            return Item("/shop", "Browse") + Item("/shop/cart", "Cart") + Item("/shop/orders", "Orders")
+                + Item("/shop/favorites", "Saved") + Item("/shop/addresses", "Addresses");
+        if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Manage business") + Item("/partner/reports", "Reports");
+        if (context.User.IsInRole("Rider")) return Item("/rider/reports", "Reports");
+        if (context.User.IsInRole("Admin")) return Item("/admin/manage", "Manage") + Item("/admin/reports", "Reports");
         return "";
     }
 }

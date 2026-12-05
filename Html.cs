@@ -23,8 +23,8 @@ public sealed class Html(IAntiforgery antiforgery)
     public IResult Page(HttpContext context, string title, string content, int status = 200)
     {
         var navigation = context.User.Identity?.IsAuthenticated == true
-            ? "<a href='/home'>Workspace</a>" + Flow.Navigation(context) + Post(context, "/logout", "", "Log out")
-            : "<a href='/#roles'>Choose a role</a>";
+            ? NavLink(context, "/home", "Workspace") + Flow.Navigation(context) + Post(context, "/logout", "", "Log out")
+            : "<a href='/#roles'>Workspaces</a><a class='nav-signin' href='/login/customer'>Customer sign-in</a>";
         return Results.Content($$"""
         <!doctype html>
         <html lang='en'>
@@ -32,18 +32,31 @@ public sealed class Html(IAntiforgery antiforgery)
           <meta charset='utf-8'>
           <meta name='viewport' content='width=device-width, initial-scale=1'>
           <title>{{Encode(title)}} · Dawra</title>
+          <link rel='icon' href='/images/dawra-icon.png' type='image/png'>
           <link rel='stylesheet' href='/assets/style.css'>
           <script src='/assets/app.js' defer></script>
         </head>
         <body data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'>
           <a class='skip' href='#content'>Skip to content</a>
-          <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='Dawra home'><span class='brand-mark' aria-hidden='true'>↗</span>Dawra</a>
+          <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='Dawra home'><span class='brand-mark' aria-hidden='true'>d.</span>Dawra</a>
           <nav aria-label='Main navigation'>{{navigation}}</nav></div></header>
           <main id='content'>{{content}}</main>
           <footer><strong>Dawra</strong><span>Local Delivery Marketplace</span></footer>
         </body>
         </html>
         """, "text/html; charset=utf-8", statusCode: status);
+    }
+
+    public static string NavLink(HttpContext context, string url, string label)
+    {
+        var path = context.Request.Path.Value?.TrimEnd('/');
+        bool current = url switch
+        {
+            "/home" => path is "/admin" or "/customer" or "/partner" or "/rider",
+            "/shop" => path == "/shop" || context.Request.Path.StartsWithSegments("/shop/business"),
+            _ => context.Request.Path.StartsWithSegments(url)
+        };
+        return $"<a href='{Encode(url)}'{(current ? " aria-current='page'" : "")}>{Encode(label)}</a>";
     }
 
     public static string Input(string label, string name, int length = 0, string type = "text", bool required = true, string extra = "") =>

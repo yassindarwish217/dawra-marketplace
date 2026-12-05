@@ -8,14 +8,16 @@
 
 ## Walk through an order
 
+![Customer storefront showing the delivery address, search filters, and nearby stores](docs/dawra-catalog.jpg)
+
 | Workspace | What to look for |
 | --- | --- |
-| Customer | Browse by business or product category. Add products to a cart, review checkout costs, and follow an order from order history. |
+| Customer | Combine name, category, and availability filters. Compare store ratings and delivery estimates, review checkout costs, and track active orders. |
 | Partner | Manage the catalog, review orders and sales, and see customer feedback. |
 | Rider | See assigned deliveries, update pickup and delivery status, and review earnings. |
 | Admin | Review business applications, manage delivery zones and vouchers, and monitor marketplace activity. |
 
-Start with **Customer → Browse → Orders**. The demo loads existing orders as well as products, so you can explore order history before placing a new order. Then sign in as a partner or rider to see how the same marketplace looks from another role.
+Start with **Customer → Browse**. Browse defaults to the active delivery area, with an option to compare stores across all areas. Open **Orders** to switch between active deliveries and past orders. The demo loads existing orders as well as products, so you can explore before placing a new order. Then sign in as a partner or rider to see how the same marketplace looks from another role.
 
 ## Try it locally
 
