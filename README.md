@@ -1,46 +1,59 @@
-# Dawra · Local Delivery Marketplace
+# Dawra
 
-Dawra connects customers to neighborhood restaurants and pharmacies. I built the web application as an individual Databases I project using ASP.NET Core, C#, SQL Server, HTML, CSS, and JavaScript.
+**One local order, four workspaces.** Dawra is a delivery marketplace for neighborhood restaurants and pharmacies. I built the application as an individual Databases I project using ASP.NET Core, C#, and SQL Server.
 
-![Dawra homepage showing the marketplace and four role options](docs/dawra-homepage.jpg)
+[Try it locally](#try-it-locally) · [Walk through an order](#walk-through-an-order) · [Read the code](#how-it-fits-together)
 
-## Workspaces
+![Dawra home page with sign-in options for customers, partners, riders, and admins](docs/dawra-homepage.jpg)
 
-| Role | What you can do |
+## Walk through an order
+
+| Workspace | What to look for |
 | --- | --- |
-| Customer | Browse by business name or product category, manage addresses and favorites, review checkout costs, track order progress, and leave feedback. |
-| Partner | Apply for business approval, update business details, manage the product catalog, and review sales and feedback. |
-| Rider | Set availability, update pick-up and delivery status, and review delivery history, ratings, and earnings. |
-| Admin | Review business applications, manage delivery zones and vouchers, and monitor orders, revenue, and rider performance. |
+| Customer | Browse by business or product category. Add products to a cart, review checkout costs, and follow an order from order history. |
+| Partner | Manage the catalog, review orders and sales, and see customer feedback. |
+| Rider | See assigned deliveries, update pickup and delivery status, and review earnings. |
+| Admin | Review business applications, manage delivery zones and vouchers, and monitor marketplace activity. |
 
-The app runs on ASP.NET Core with server-rendered HTML and role-based access control. It uses SQL Server stored procedures for marketplace operations such as placing orders and assigning deliveries. Reports and browse pages read from SQL Server functions and views.
+Start with **Customer → Browse → Orders**. The demo loads existing orders as well as products, so you can explore order history before placing a new order. Then sign in as a partner or rider to see how the same marketplace looks from another role.
 
-## Run locally
+## Try it locally
 
-### Windows quick start
+You need the **.NET 10 SDK**, **Windows PowerShell**, and **SQL Server Express**. Use a local Windows account that can create databases on the instance.
 
-You need the **.NET 10 SDK**, **SQL Server Express**, and the two Databases I files from the course materials.
+From a fresh clone, run these commands from the repository root:
 
-- Milestone 3 database solution (`MS3_Database_Solution.sql`)
-- Milestone 2 sample data (`seed_data.sql`)
-
-From the repository root in Windows PowerShell, replace the two file paths with your local copies. The setup script creates a new `DawraDemo` database, installs the schema and sample data, and adds the [product categories view](database/product-categories.sql). It leaves the input files and existing databases alone.
-
-~~~powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1 -SchemaPath 'C:\path\to\MS3_Database_Solution.sql' -SeedPath 'C:\path\to\seed_data.sql'
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1
 
 $env:ConnectionStrings__Marketplace = 'Server=.\SQLEXPRESS;Database=DawraDemo;Integrated Security=True;TrustServerCertificate=True'
 dotnet run --project Marketplace.csproj --urls http://127.0.0.1:5089
-~~~
+```
 
-Windows authentication must be able to create a database. If your SQL Server uses a different instance, pass `-Server` and update `Server=` in the connection string. To repeat setup with a separate database, pass a new `-Database` name and update `Database=` to match.
+Open [localhost:5089](http://127.0.0.1:5089/) and pick a role. All four sample accounts use the local demo password `DawraDemo123!`.
 
-Open [http://127.0.0.1:5089/](http://127.0.0.1:5089/) and choose a role. Use the sample credentials in your local seed file, or register a customer, partner, or rider.
+| Customer | Partner | Rider | Admin |
+| --- | --- | --- | --- |
+| `customer_demo` | `partner_demo` | `rider_demo` | `admin_demo` |
 
-### Manual setup
+The installer creates a fresh database and applies the course-derived [schema](database/schema.sql), [synthetic sample data](database/demo-data.sql), and [category view](database/product-categories.sql). Existing databases are preserved. To use a different instance or an unused database name, pass `-Server` or `-Database` and match the connection string. To load your own Databases I files, pass `-SchemaPath` and `-SeedPath` together.
 
-In a SQL Server query tool, run the course schema to create the marketplace database. Edit a local copy of the seed script so its `USE` statement points to that database, then run the seed and [database/product-categories.sql](database/product-categories.sql) against it. Set `ConnectionStrings__Marketplace` for your SQL Server instance and run the same `dotnet run` command above.
+Dawra is a local coursework demo. It uses simulated payments and the course database’s password format. Use fictional data when testing it.
 
-## Verification
+## How it fits together
 
-The application builds in Release mode. During development, I verified role-specific sign-in for all four roles against a seeded SQL Server instance and checked the customer category browse page with the helper view installed.
+```mermaid
+flowchart LR
+    Browser["Browser"] --> App["ASP.NET Core<br/>Routes, role checks, and HTML"]
+    App --> SQL["SQL Server<br/>Stored procedures, views, and functions"]
+```
+
+| Start here | Follow the code |
+| --- | --- |
+| Startup and sign-in | [Program.cs](Program.cs), [Accounts.cs](Accounts.cs) |
+| Catalog, cart, and checkout | [Shop.cs](Shop.cs), [CustomerOrders.cs](CustomerOrders.cs) |
+| SQL queries and reports | [Database.cs](Database.cs), [Reports.cs](Reports.cs), [schema.sql](database/schema.sql) |
+
+`dotnet build Marketplace.csproj -c Release` compiles the app. The demo was verified on SQL Server Express by creating a fresh database, signing in through all four workspaces, browsing the seeded catalog, and placing a cash test order.
+
+The database schema is adapted from the Databases I Milestone 3 solution. The seed uses the course fixture layout with synthetic accounts, addresses, phone numbers, and payment records.

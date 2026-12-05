@@ -1,9 +1,7 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
     [string]$SchemaPath,
 
-    [Parameter(Mandatory)]
     [string]$SeedPath,
 
     [string]$Server = '.\SQLEXPRESS',
@@ -15,6 +13,13 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Data
 
+if (-not $SchemaPath) {
+    $SchemaPath = Join-Path $PSScriptRoot '..\database\schema.sql'
+}
+if (-not $SeedPath) {
+    $SeedPath = Join-Path $PSScriptRoot '..\database\demo-data.sql'
+}
+
 $schema = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $SchemaPath).ProviderPath)
 $seed = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $SeedPath).ProviderPath)
 $view = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\database\product-categories.sql'))
@@ -25,7 +30,7 @@ $useDatabase = '(?im)^[ \t]*USE[ \t]+[A-Za-z0-9_]+[ \t]*;?[ \t]*\r?$'
 if ([regex]::Matches($schema, $createDatabase).Count -ne 1 -or
     [regex]::Matches($schema, $useDatabase).Count -ne 1 -or
     [regex]::Matches($seed, $useDatabase).Count -ne 1) {
-    throw 'Use the original Databases I Milestone 3 schema and Milestone 2 seed scripts.'
+    throw 'Use the bundled Dawra SQL scripts or the original Databases I schema and seed files.'
 }
 $schema = $schema -replace $createDatabase, '' -replace $useDatabase, ''
 $seed = $seed -replace $useDatabase, ''
