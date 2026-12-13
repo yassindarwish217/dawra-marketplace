@@ -32,7 +32,7 @@ The following captures show the running application in Microsoft Edge with synth
 Use Windows, Git, the .NET 10 SDK, Windows PowerShell and a running SQL Server Express instance named `SQLEXPRESS`. Your Windows account needs permission to create a database. Run these commands in PowerShell.
 
 ```powershell
-git clone --branch dev/dawra-order-flow https://github.com/yassindarwish217/dawra-marketplace.git
+git clone https://github.com/yassindarwish217/dawra-marketplace.git
 cd dawra-marketplace
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1 -Database DawraDemo
 ```
@@ -107,7 +107,7 @@ erDiagram
 ```
 
 - **Checkout integrity.** The server protects a quote for ten minutes. SQL rechecks the customer, address, items and total inside the checkout transaction. A unique cart reference prevents a second order from the same cart.
-- **Inventory.** Checkout deducts stock. A cancellation trigger restores units for the affected store. Partner stock edits check the previously displayed quantity.
+- **Inventory.** Checkout deducts stock. A cancellation trigger restores units for the affected store. Partner stock edits check the previously displayed quantity and leave room for returns from pending orders. Suspending a store pauses its products. After reinstatement, the partner must reactivate the items they want to list.
 - **Delivery.** Each order has at most one suborder per store. Each suborder has at most one delivery and one customer review.
 
 ## Tests

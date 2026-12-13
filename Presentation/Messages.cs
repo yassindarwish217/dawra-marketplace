@@ -77,6 +77,7 @@ internal static class Messages
 
         // Customer: cart and checkout
         [("inventory", -1)] = "Enter a whole number of units, zero or more.",
+        [("inventory", -5)] = "This count leaves too little room for returns from pending orders. Enter a lower quantity.",
         [("inventory", -4)] = "Stock changed while you were editing. Check the current count and try again.",
         [("added-item", -7)] = "There are too few units left. Choose a smaller quantity.",
         [("checkout", -6)] = "Stock changed. Remove the affected item and choose a smaller quantity.",

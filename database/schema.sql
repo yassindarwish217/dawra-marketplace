@@ -390,7 +390,7 @@ BEGIN
     SET NOCOUNT ON;
     IF NOT UPDATE(status) RETURN;
     WITH returned AS (
-        SELECT ci.product_id, SUM(ci.quantity) AS units
+        SELECT ci.product_id, SUM(CONVERT(bigint, ci.quantity)) AS units
         FROM inserted i JOIN deleted d ON d.suborder_id = i.suborder_id
         JOIN dbo.Orders o ON o.order_id = i.order_id
         JOIN dbo.CartItem ci ON ci.cart_id = o.cart_id
@@ -407,10 +407,21 @@ CREATE PROCEDURE Set_Inventory @partner_id INT, @product_id INT, @expected INT, 
 AS
 BEGIN
     IF @units IS NULL OR @units < 0 RETURN -1;
-    UPDATE p SET stock = @units
-    FROM dbo.Product p JOIN dbo.Business b ON p.business_id = b.business_id
+    -- Keep room for every unit that could return before pickup. The app holds
+    -- this product lock until its serializable inventory transaction commits.
+    DECLARE @business_id INT, @pending BIGINT;
+    SELECT @business_id = p.business_id
+    FROM dbo.Product p WITH (UPDLOCK) JOIN dbo.Business b ON p.business_id = b.business_id
     WHERE p.product_id = @product_id AND b.partner_id = @partner_id AND p.stock = @expected;
-    IF @@ROWCOUNT = 0 RETURN -4;
+    IF @business_id IS NULL RETURN -4;
+
+    SELECT @pending = COALESCE(SUM(CONVERT(BIGINT, ci.quantity)), 0)
+    FROM dbo.CartItem ci JOIN dbo.Orders o ON o.cart_id = ci.cart_id
+    JOIN dbo.SubOrder s ON s.order_id = o.order_id AND s.business_id = @business_id
+    WHERE ci.product_id = @product_id AND s.status IN ('Placed', 'Assigned');
+    IF @pending > 2147483647 - @units RETURN -5;
+
+    UPDATE dbo.Product SET stock = @units WHERE product_id = @product_id;
     RETURN 0;
 END;
 GO

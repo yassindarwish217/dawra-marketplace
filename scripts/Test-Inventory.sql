@@ -28,10 +28,16 @@ BEGIN TRY
     EXEC @code = dbo.Set_Inventory 4, 1, 2, 99;
     IF @code <> -4 THROW 51017, 'Stale edit overwrote a sale.', 1;
 
+    EXEC @code = dbo.Set_Inventory 4, 1, 0, 2147483647;
+    IF @code <> -5 OR (SELECT stock FROM dbo.Product WHERE product_id=1) <> 0
+        THROW 51020, 'Restocking left no room for cancellation.', 1;
+    EXEC @code = dbo.Set_Inventory 4, 1, 0, 3;
+    IF @code <> 0 THROW 51021, 'A safe restock was rejected.', 1;
+
     EXEC @code = dbo.Cancel_Order @order;
     IF @code <> 0 THROW 51018, 'Cancellation failed.', 1;
     EXEC @code = dbo.Cancel_Order @order;
-    IF @code <> -4 OR (SELECT stock FROM dbo.Product WHERE product_id=1) <> 2
+    IF @code <> -4 OR (SELECT stock FROM dbo.Product WHERE product_id=1) <> 5
         THROW 51019, 'Cancellation did not restore stock exactly once.', 1;
     ROLLBACK;
 END TRY
