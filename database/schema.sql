@@ -1,13 +1,12 @@
--- Adapted from the Databases I Milestone 3 database solution.
 -- Use the Dawra initializer to set up an isolated local database.
 
--- 4.1.a create database
+-- create database
 CREATE DATABASE DawraDemo;
 GO
 USE DawraDemo;
 GO
 
--- 4.1.b createAllTables
+-- createAllTables
 CREATE PROCEDURE createAllTables
 AS
 BEGIN
@@ -24,7 +23,8 @@ BEGIN
         middle_name VARCHAR(30) NULL,
         last_name VARCHAR(30) NOT NULL,
         username VARCHAR(30) NOT NULL UNIQUE,
-        password VARCHAR(30) NOT NULL,
+        password_hash VARCHAR(256) NOT NULL CHECK (LEN(password_hash) >= 80),
+        session_key UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID(),
         email VARCHAR(100) NOT NULL UNIQUE,
         dob DATE NULL,
         account_status VARCHAR(20) NOT NULL DEFAULT 'Active'
@@ -121,6 +121,7 @@ BEGIN
         category VARCHAR(50) NOT NULL,
         price DECIMAL(10,2) NOT NULL CHECK (price > 0),
         discount_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+        stock INT NOT NULL DEFAULT 0 CHECK (stock >= 0),
         is_available BIT NOT NULL DEFAULT 1,
         business_id INT NOT NULL REFERENCES Business(business_id),
         CHECK (discount_amount >= 0 AND discount_amount <= 0.5 * price)
@@ -220,7 +221,7 @@ BEGIN
 END;
 GO
 
--- 4.1.c dropAllTables
+-- dropAllTables
 create procedure dropAllTables
 as
 begin
@@ -252,7 +253,7 @@ begin
 end;
 GO
 
--- 4.1.d dropAllProceduresFunctionsViews
+-- dropAllProceduresFunctionsViews
 CREATE PROCEDURE dropAllProceduresFunctionsViews
 AS
 BEGIN
@@ -261,6 +262,7 @@ BEGIN
     DROP VIEW BusinessesPerZone;
     DROP VIEW BusinessRatingsSummary;
     DROP VIEW ActiveVouchers;
+    DROP VIEW ActiveRoles;
     DROP VIEW PendingBusinessApprovals;
     DROP VIEW RiderPerformanceSummary;
     DROP VIEW TopSellingProducts;
@@ -277,10 +279,6 @@ BEGIN
     DROP FUNCTION h_AdminCanManageCustomer;
     DROP FUNCTION h_ActiveAddress;
     DROP FUNCTION h_LeastBusyRider;
-    DROP FUNCTION CustomerLoginValidation;
-    DROP FUNCTION PartnerLoginValidation;
-    DROP FUNCTION RiderLoginValidation;
-    DROP FUNCTION AdminLoginValidation;
     DROP FUNCTION ZoneOrderReport;
     DROP FUNCTION TopRiders;
     DROP FUNCTION Daily_Revenue_Report;
@@ -298,7 +296,6 @@ BEGIN
     DROP FUNCTION Reconcile_Order_Totals;
     DROP FUNCTION Nearby_Businesses_By_Category;
     DROP FUNCTION Platform_Health_Snapshot;
-    DROP FUNCTION h_GetUserId;
     DROP FUNCTION h_AdminProfile;
     DROP FUNCTION h_MyBusiness;
     DROP FUNCTION h_BusinessPhones;
@@ -327,7 +324,6 @@ BEGIN
     DROP PROCEDURE Customer_Register;
     DROP PROCEDURE Partner_Register;
     DROP PROCEDURE Rider_Register;
-    DROP PROCEDURE Change_Password;
     DROP PROCEDURE Create_Admin;
     DROP PROCEDURE Approve_Business;
     DROP PROCEDURE Reject_Business;
@@ -341,6 +337,7 @@ BEGIN
     DROP PROCEDURE Lift_Customer_Blacklist;
     DROP PROCEDURE Register_Business;
     DROP PROCEDURE Update_Business_Info;
+    DROP PROCEDURE Set_Inventory;
     DROP PROCEDURE Upsert_Product;
     DROP PROCEDURE Toggle_Product_Status;
     DROP PROCEDURE Set_Product_Promotion;
@@ -351,7 +348,7 @@ BEGIN
     DROP PROCEDURE Create_Cart;
     DROP PROCEDURE Add_To_Cart;
     DROP PROCEDURE Remove_From_Cart;
-    DROP PROCEDURE h_AssignRiders;
+    DROP PROCEDURE Accept_SubOrder;
     DROP PROCEDURE Checkout_Cart;
     DROP PROCEDURE Cancel_Order;
     DROP PROCEDURE Reorder;
@@ -365,6 +362,68 @@ END;
 GO
 
 EXEC createAllTables;
+GO
+
+CREATE UNIQUE INDEX UX_Address_Active ON dbo.Address(customer_id) WHERE is_active = 1;
+CREATE UNIQUE INDEX UX_Cart_Active ON dbo.Cart(customer_id,address_id) WHERE status = 'Active';
+CREATE INDEX IX_Cart_History ON dbo.Cart(customer_id,cart_id) INCLUDE (address_id);
+CREATE INDEX IX_Delivery_Rider ON dbo.Delivery(rider_id,assigned_at) INCLUDE (suborder_id,delivered_at);
+CREATE INDEX IX_SubOrder_Business ON dbo.SubOrder(business_id,status,order_id) INCLUDE (total_price);
+CREATE INDEX IX_Product_Catalog ON dbo.Product(business_id,is_available,category) INCLUDE (name,stock,price,discount_amount);
+GO
+
+CREATE VIEW dbo.ActiveRoles AS
+SELECT u.user_id, u.session_key, membership.role_name
+FROM dbo.Users u JOIN (
+    SELECT customer_id AS id, 'Customer' AS role_name FROM dbo.Customer
+    UNION ALL SELECT partner_id, 'Partner' FROM dbo.Partner
+    UNION ALL SELECT rider_id, 'Rider' FROM dbo.Rider
+    UNION ALL SELECT admin_id, 'Admin' FROM dbo.Admin
+) membership ON membership.id = u.user_id
+WHERE u.account_status = 'Active';
+GO
+
+-- A cancellation may come from the customer, a suspension or a blacklist.
+-- Only return units from the affected store on the transition to Cancelled.
+CREATE TRIGGER Return_Cancelled_Stock ON dbo.SubOrder AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT UPDATE(status) RETURN;
+    WITH returned AS (
+        SELECT ci.product_id, SUM(CONVERT(bigint, ci.quantity)) AS units
+        FROM inserted i JOIN deleted d ON d.suborder_id = i.suborder_id
+        JOIN dbo.Orders o ON o.order_id = i.order_id
+        JOIN dbo.CartItem ci ON ci.cart_id = o.cart_id
+        JOIN dbo.Product p ON p.product_id = ci.product_id AND p.business_id = i.business_id
+        WHERE i.status = 'Cancelled' AND d.status <> 'Cancelled'
+        GROUP BY ci.product_id
+    )
+    UPDATE p SET stock = p.stock + r.units
+    FROM dbo.Product p JOIN returned r ON r.product_id = p.product_id;
+END;
+GO
+
+CREATE PROCEDURE Set_Inventory @partner_id INT, @product_id INT, @expected INT, @units INT
+AS
+BEGIN
+    IF @units IS NULL OR @units < 0 RETURN -1;
+    -- Keep room for every unit that could return before pickup. The app holds
+    -- this product lock until its serializable inventory transaction commits.
+    DECLARE @business_id INT, @pending BIGINT;
+    SELECT @business_id = p.business_id
+    FROM dbo.Product p WITH (UPDLOCK) JOIN dbo.Business b ON p.business_id = b.business_id
+    WHERE p.product_id = @product_id AND b.partner_id = @partner_id AND p.stock = @expected;
+    IF @business_id IS NULL RETURN -4;
+
+    SELECT @pending = COALESCE(SUM(CONVERT(BIGINT, ci.quantity)), 0)
+    FROM dbo.CartItem ci JOIN dbo.Orders o ON o.cart_id = ci.cart_id
+    JOIN dbo.SubOrder s ON s.order_id = o.order_id AND s.business_id = @business_id
+    WHERE ci.product_id = @product_id AND s.status IN ('Placed', 'Assigned');
+    IF @pending > 2147483647 - @units RETURN -5;
+
+    UPDATE dbo.Product SET stock = @units WHERE product_id = @product_id;
+    RETURN 0;
+END;
 GO
 
 -- h_IsBusinessOpen
@@ -414,7 +473,7 @@ BEGIN
                              from Admin a
                              join Address ad on ad.zone_id = a.zone_id
                              where a.admin_id = @admin_id and a.role = 'Zone Admin'
-                               and ad.customer_id = @customer_id)
+                               and ad.customer_id = @customer_id and ad.is_active = 1)
                 THEN 1 ELSE 0 END;
 END;
 GO
@@ -553,11 +612,11 @@ GO
 -- h_ValidateAccount
 CREATE PROCEDURE h_ValidateAccount
     @first_name VARCHAR(30), @last_name VARCHAR(30), @username VARCHAR(30),
-    @password VARCHAR(30), @email VARCHAR(100), @phone CHAR(11), @dob DATE
+    @password_hash VARCHAR(256), @email VARCHAR(100), @phone CHAR(11), @dob DATE
 as
 BEGIN
     IF isnull(@first_name, '') = '' or isnull(@last_name, '') = ''
-       or isnull(@username, '') = '' or isnull(@password, '') = ''
+       or isnull(@username, '') = '' or isnull(@password_hash, '') = ''
        or isnull(@email, '') = ''
         RETURN -1;
     IF @phone is not null and (LEN(@phone) <> 11 or @phone like '%[^0-9]%')
@@ -574,19 +633,19 @@ GO
 -- h_CreateUser
 CREATE PROCEDURE h_CreateUser
     @first_name VARCHAR(30), @middle_name VARCHAR(30), @last_name VARCHAR(30),
-    @username VARCHAR(30), @password VARCHAR(30), @email VARCHAR(100),
+    @username VARCHAR(30), @password_hash VARCHAR(256), @email VARCHAR(100),
     @phone CHAR(11), @dob DATE, @user_id INT OUTPUT
 AS
 BEGIN
-    INSERT INTO Users (first_name, middle_name, last_name, username, password, email, dob)
-    VALUES (@first_name, @middle_name, @last_name, @username, @password, @email, @dob);
+    INSERT INTO Users (first_name, middle_name, last_name, username, password_hash, email, dob)
+    VALUES (@first_name, @middle_name, @last_name, @username, @password_hash, @email, @dob);
     SELECT @user_id = user_id FROM Users WHERE username = @username;
     IF @phone IS NOT NULL
         INSERT INTO User_Phone (user_id, phone) VALUES (@user_id, @phone);
 END;
 GO
 
--- 4.2.a allBusinessProfiles
+-- allBusinessProfiles
 CREATE VIEW allBusinessProfiles
 AS
 SELECT b.business_id,
@@ -605,7 +664,7 @@ LEFT JOIN Restaurant r ON r.business_id = b.business_id
 LEFT JOIN Pharmacy ph ON ph.business_id = b.business_id;
 GO
 
--- 4.2.b BusinessesPerZone
+-- BusinessesPerZone
 CREATE VIEW BusinessesPerZone
 AS
 SELECT z.zone_id, z.zone_name, COUNT(b.business_id) AS business_count
@@ -614,7 +673,7 @@ LEFT JOIN Business b ON b.zone_id = z.zone_id AND b.status = 'Active'
 GROUP BY z.zone_id, z.zone_name;
 GO
 
--- 4.2.c BusinessRatingsSummary
+-- BusinessRatingsSummary
 CREATE VIEW BusinessRatingsSummary
 AS
 SELECT b.business_id,
@@ -627,7 +686,7 @@ LEFT JOIN Feedback f ON f.suborder_id = s.suborder_id
 GROUP BY b.business_id, b.name;
 GO
 
--- 4.2.d ActiveVouchers
+-- ActiveVouchers
 CREATE VIEW ActiveVouchers
 as
 select voucher_id, promo_code, customer_id, is_percentage, amount, expiry_date
@@ -635,7 +694,7 @@ from Voucher
 where status = 'Unused' and expiry_date >= CAST(GETDATE() as DATE);
 GO
 
--- 4.2.e PendingBusinessApprovals
+-- PendingBusinessApprovals
 CREATE VIEW PendingBusinessApprovals
 AS
 SELECT business_id, business_name, business_type, zone_name, partner_name
@@ -643,7 +702,7 @@ FROM allBusinessProfiles
 WHERE status = 'Pending';
 GO
 
--- 4.2.f RiderPerformanceSummary
+-- RiderPerformanceSummary
 CREATE VIEW RiderPerformanceSummary
 as
 select r.rider_id,
@@ -659,7 +718,7 @@ left join SubOrder s on s.suborder_id = d.suborder_id
 group by r.rider_id, u.first_name, u.last_name, z.zone_name;
 GO
 
--- 4.2.g TopSellingProducts
+-- TopSellingProducts
 CREATE VIEW TopSellingProducts
 AS
 SELECT TOP 10
@@ -680,7 +739,7 @@ GROUP BY p.product_id, p.name, b.name, r.business_id
 ORDER BY SUM(ci.quantity) DESC, p.product_id ASC;
 GO
 
--- 4.2.h ZoneDeliveryPerformance
+-- ZoneDeliveryPerformance
 create view ZoneDeliveryPerformance
 as
 select z.zone_id,
@@ -696,46 +755,46 @@ left join (select d.delivery_id, d.tracking_time, o.zone_id
 group by z.zone_id, z.zone_name;
 GO
 
--- 4.3.a Customer_Register
+-- Customer_Register
 CREATE PROCEDURE Customer_Register
     @first_name VARCHAR(30), @middle_name VARCHAR(30), @last_name VARCHAR(30),
-    @username VARCHAR(30), @password VARCHAR(30), @email VARCHAR(100),
+    @username VARCHAR(30), @password_hash VARCHAR(256), @email VARCHAR(100),
     @phone CHAR(11), @dob DATE
 AS
 BEGIN
     DECLARE @rc INT, @user_id INT;
-    EXEC @rc = h_ValidateAccount @first_name, @last_name, @username, @password, @email, @phone, @dob;
+    EXEC @rc = h_ValidateAccount @first_name, @last_name, @username, @password_hash, @email, @phone, @dob;
     IF @rc <> 0 RETURN @rc;
 
-    EXEC h_CreateUser @first_name, @middle_name, @last_name, @username, @password, @email,
+    EXEC h_CreateUser @first_name, @middle_name, @last_name, @username, @password_hash, @email,
                       @phone, @dob, @user_id OUTPUT;
     INSERT INTO Customer (customer_id, wallet_balance) VALUES (@user_id, 0);
     RETURN 0;
 END;
 GO
 
--- 4.3.b Partner_Register
+-- Partner_Register
 create procedure Partner_Register
     @first_name varchar(30), @middle_name varchar(30), @last_name varchar(30),
-    @username varchar(30), @password varchar(30), @email varchar(100),
+    @username varchar(30), @password_hash VARCHAR(256), @email varchar(100),
     @phone char(11), @dob date
 as
 begin
     declare @rc int, @user_id int;
-    exec @rc = h_ValidateAccount @first_name, @last_name, @username, @password, @email, @phone, @dob;
+    exec @rc = h_ValidateAccount @first_name, @last_name, @username, @password_hash, @email, @phone, @dob;
     if @rc <> 0 return @rc;
 
-    exec h_CreateUser @first_name, @middle_name, @last_name, @username, @password, @email,
+    exec h_CreateUser @first_name, @middle_name, @last_name, @username, @password_hash, @email,
                       @phone, @dob, @user_id output;
     insert into Partner (partner_id) values (@user_id);
     return 0;
 end;
 GO
 
--- 4.3.c Rider_Register
+-- Rider_Register
 create procedure Rider_Register
     @first_name varchar(30), @middle_name varchar(30), @last_name varchar(30),
-    @username varchar(30), @password varchar(30), @email varchar(100),
+    @username varchar(30), @password_hash VARCHAR(256), @email varchar(100),
     @phone char(11), @dob date, @vehicle_type varchar(30), @plate_no varchar(15),
     @license_no varchar(20), @zone_id int
 as
@@ -747,13 +806,13 @@ begin
        or @zone_id is null or not exists (select 1 from Zone where zone_id = @zone_id)
         return -1;
 
-    exec @rc = h_ValidateAccount @first_name, @last_name, @username, @password, @email, @phone, @dob;
+    exec @rc = h_ValidateAccount @first_name, @last_name, @username, @password_hash, @email, @phone, @dob;
     if @rc <> 0 return @rc;
 
     if exists (select 1 from Rider where plate_no = @plate_no or license_no = @license_no)
         return -2;
 
-    exec h_CreateUser @first_name, @middle_name, @last_name, @username, @password, @email,
+    exec h_CreateUser @first_name, @middle_name, @last_name, @username, @password_hash, @email,
                       @phone, @dob, @user_id output;
     insert into Rider (rider_id, vehicle_type, plate_no, license_no, is_available, zone_id)
     values (@user_id, @vehicle_type, @plate_no, @license_no, 1, @zone_id);
@@ -761,84 +820,10 @@ begin
 end;
 GO
 
--- 4.3.d CustomerLoginValidation
-create function CustomerLoginValidation (@username varchar(30), @password varchar(30))
-returns bit
-as
-begin
-    return case when exists (select 1
-                             from Users u join Customer c on c.customer_id = u.user_id
-                             where u.username = @username and u.password = @password
-                               and u.account_status = 'Active')
-                then 1 else 0 end;
-end;
-GO
-
--- 4.3.e PartnerLoginValidation
-CREATE FUNCTION PartnerLoginValidation (@username VARCHAR(30), @password VARCHAR(30))
-RETURNS BIT
-as
-BEGIN
-    RETURN CASE WHEN exists (select 1
-                             from Users u join Partner p on p.partner_id = u.user_id
-                             where u.username = @username and u.password = @password
-                               and u.account_status = 'Active')
-                THEN 1 ELSE 0 END;
-END;
-GO
-
--- 4.3.f RiderLoginValidation
-create function RiderLoginValidation (@username varchar(30), @password varchar(30))
-returns bit
-as
-begin
-    return case when exists (select 1
-                             from Users u join Rider r on r.rider_id = u.user_id
-                             where u.username = @username and u.password = @password
-                               and u.account_status = 'Active')
-                then 1 else 0 end;
-end;
-GO
-
--- 4.3.g AdminLoginValidation
-CREATE FUNCTION AdminLoginValidation (@username VARCHAR(30), @password VARCHAR(30))
-RETURNS BIT
-AS
-BEGIN
-    RETURN CASE WHEN EXISTS (SELECT 1
-                             FROM Users u JOIN Admin a ON a.admin_id = u.user_id
-                             WHERE u.username = @username AND u.password = @password
-                               AND u.account_status = 'Active')
-                THEN 1 ELSE 0 END;
-END;
-GO
-
--- 4.3.h Change_Password
-create procedure Change_Password
-    @user_id int, @old_password varchar(30), @new_password varchar(30),
-    @new_password_repeat varchar(30), @success bit output
-as
-begin
-    set @success = 0;
-
-    if isnull(@new_password, '') = '' or @new_password_repeat is null
-       or @new_password <> @new_password_repeat
-        return -1;
-    if not exists (select 1 from Users where user_id = @user_id and password = @old_password)
-        return -1;
-    if @new_password = @old_password
-        return -1;
-
-    update Users set password = @new_password where user_id = @user_id;
-    set @success = 1;
-    return 0;
-end;
-GO
-
--- 4.4.a Create_Admin
+-- Create_Admin
 create procedure Create_Admin
     @first_name varchar(30), @middle_name varchar(30), @last_name varchar(30),
-    @username varchar(30), @password varchar(30), @email varchar(100),
+    @username varchar(30), @password_hash VARCHAR(256), @email varchar(100),
     @phone char(11), @dob date, @role varchar(20), @zone_id int, @super_admin_id int
 as
 begin
@@ -853,17 +838,17 @@ begin
        and (@zone_id is null or not exists (select 1 from Zone where zone_id = @zone_id))
         return -1;
 
-    exec @rc = h_ValidateAccount @first_name, @last_name, @username, @password, @email, @phone, @dob;
+    exec @rc = h_ValidateAccount @first_name, @last_name, @username, @password_hash, @email, @phone, @dob;
     if @rc <> 0 return @rc;
 
-    exec h_CreateUser @first_name, @middle_name, @last_name, @username, @password, @email,
+    exec h_CreateUser @first_name, @middle_name, @last_name, @username, @password_hash, @email,
                       @phone, @dob, @user_id output;
     insert into Admin (admin_id, role, zone_id) values (@user_id, @role, @zone_id);
     return 0;
 end;
 GO
 
--- 4.4.b Approve_Business
+-- Approve_Business
 CREATE PROCEDURE Approve_Business @business_id INT, @admin_id INT
 as
 BEGIN
@@ -878,7 +863,7 @@ BEGIN
 END;
 GO
 
--- 4.4.c Reject_Business
+-- Reject_Business
 create procedure Reject_Business @business_id int, @admin_id int
 as
 begin
@@ -893,7 +878,7 @@ begin
 end;
 GO
 
--- 4.4.d Suspend_Business
+-- Suspend_Business
 CREATE PROCEDURE Suspend_Business @business_id INT, @admin_id INT, @reason VARCHAR(255)
 as
 BEGIN
@@ -963,7 +948,7 @@ BEGIN
 END;
 GO
 
--- 4.4.e Reinstate_Business
+-- Reinstate_Business
 create procedure Reinstate_Business @business_id int, @super_admin_id int
 as
 begin
@@ -979,7 +964,7 @@ begin
 end;
 GO
 
--- 4.4.f Create_Zone
+-- Create_Zone
 CREATE PROCEDURE Create_Zone @zone_name VARCHAR(50), @delivery_fee DECIMAL(10,2), @super_admin_id INT
 as
 BEGIN
@@ -992,7 +977,7 @@ BEGIN
 END;
 GO
 
--- 4.4.g Update_Zone_Fee
+-- Update_Zone_Fee
 CREATE PROCEDURE Update_Zone_Fee @zone_id INT, @new_fee DECIMAL(10,2), @super_admin_id INT
 AS
 BEGIN
@@ -1005,7 +990,7 @@ BEGIN
 END;
 GO
 
--- 4.4.h Assign_Admin_Zone
+-- Assign_Admin_Zone
 CREATE PROCEDURE Assign_Admin_Zone @admin_id INT, @zone_id INT, @super_admin_id INT
 AS
 BEGIN
@@ -1019,7 +1004,7 @@ BEGIN
 END;
 GO
 
--- 4.4.i Issue_Voucher
+-- Issue_Voucher
 create procedure Issue_Voucher
     @customer_id int, @promo_code varchar(30), @is_percentage bit, @amount decimal(10,2),
     @expiry_date date, @admin_id int
@@ -1027,6 +1012,7 @@ as
 begin
     if not exists (select 1 from Admin where admin_id = @admin_id) return -3;
     if not exists (select 1 from Customer where customer_id = @customer_id) return -1;
+    if dbo.h_AdminCanManageCustomer(@admin_id, @customer_id) = 0 return -3;
     if exists (select 1 from Users where user_id = @customer_id and account_status = 'Blacklisted') return -3;
 
     if isnull(@promo_code, '') = '' or @is_percentage is null or @amount is null
@@ -1041,7 +1027,7 @@ begin
 end;
 GO
 
--- 4.4.j Blacklist_Customer
+-- Blacklist_Customer
 create procedure Blacklist_Customer @customer_id int, @admin_id int, @reason varchar(255)
 as
 begin
@@ -1051,7 +1037,7 @@ begin
     if isnull(@reason, '') = '' return -1;
     if exists (select 1 from Users where user_id = @customer_id and account_status = 'Blacklisted') return -4;
 
-    update Users set account_status = 'Blacklisted' where user_id = @customer_id;
+    update Users set account_status = 'Blacklisted', session_key = NEWID() where user_id = @customer_id;
     insert into Blacklist (customer_id, admin_id, reason) values (@customer_id, @admin_id, @reason);
 
     update Customer
@@ -1098,7 +1084,7 @@ begin
 end;
 GO
 
--- 4.4.k Lift_Customer_Blacklist
+-- Lift_Customer_Blacklist
 CREATE PROCEDURE Lift_Customer_Blacklist @customer_id INT, @admin_id INT
 as
 BEGIN
@@ -1114,7 +1100,7 @@ BEGIN
 END;
 GO
 
--- 4.4.l ZoneOrderReport
+-- ZoneOrderReport
 CREATE FUNCTION ZoneOrderReport (@zone_id INT, @from_date DATE, @to_date DATE)
 RETURNS TABLE
 as
@@ -1138,7 +1124,7 @@ RETURN
 );
 GO
 
--- 4.4.m TopRiders
+-- TopRiders
 create function TopRiders (@from_date date, @to_date date)
 returns table
 as
@@ -1170,7 +1156,7 @@ return
 );
 GO
 
--- 4.4.n Daily_Revenue_Report
+-- Daily_Revenue_Report
 CREATE FUNCTION Daily_Revenue_Report (@report_date DATE)
 RETURNS TABLE
 AS
@@ -1191,7 +1177,7 @@ RETURN
 );
 GO
 
--- 4.5.a Register_Business
+-- Register_Business
 CREATE PROCEDURE Register_Business
     @partner_id INT, @name VARCHAR(100), @description VARCHAR(255), @link_website VARCHAR(255),
     @zone_id INT, @opening_hour TIME, @closing_hour TIME, @expected_delivery_time INT,
@@ -1249,7 +1235,7 @@ BEGIN
 END;
 GO
 
--- 4.5.b Update_Business_Info
+-- Update_Business_Info
 create procedure Update_Business_Info
     @business_id int, @opening_hour time, @closing_hour time, @phone char(11), @link_website varchar(255)
 as
@@ -1269,7 +1255,7 @@ begin
 end;
 GO
 
--- 4.5.c Upsert_Product
+-- Upsert_Product
 CREATE PROCEDURE Upsert_Product
     @business_id INT, @product_id INT, @name VARCHAR(100), @description VARCHAR(255),
     @category VARCHAR(50), @price DECIMAL(10,2), @is_available BIT
@@ -1304,7 +1290,7 @@ BEGIN
 END;
 GO
 
--- 4.5.d Toggle_Product_Status
+-- Toggle_Product_Status
 create procedure Toggle_Product_Status @product_id int, @is_available bit
 as
 begin
@@ -1320,7 +1306,7 @@ begin
 end;
 GO
 
--- 4.5.e Set_Product_Promotion
+-- Set_Product_Promotion
 CREATE PROCEDURE Set_Product_Promotion @product_id INT, @discount_amount DECIMAL(10,2)
 AS
 BEGIN
@@ -1334,7 +1320,7 @@ BEGIN
 END;
 GO
 
--- 4.5.f BusinessSalesReport
+-- BusinessSalesReport
 create function BusinessSalesReport (@business_id int, @from_date date, @to_date date)
 returns table
 as
@@ -1356,7 +1342,7 @@ return
 );
 GO
 
--- 4.5.g BusinessFeedbackOverview
+-- BusinessFeedbackOverview
 CREATE FUNCTION BusinessFeedbackOverview (@business_id INT)
 RETURNS TABLE
 AS
@@ -1376,7 +1362,7 @@ RETURN
 );
 GO
 
--- 4.6.a Add_Customer_Address
+-- Add_Customer_Address
 CREATE PROCEDURE Add_Customer_Address @customer_id INT, @description VARCHAR(150), @zone_id INT
 AS
 BEGIN
@@ -1392,7 +1378,7 @@ BEGIN
 END;
 GO
 
--- 4.6.b Update_Delete_Customer_Address
+-- Update_Delete_Customer_Address
 CREATE PROCEDURE Update_Delete_Customer_Address
     @customer_id INT, @address_id INT, @description VARCHAR(150), @zone_id INT, @action VARCHAR(20)
 as
@@ -1427,7 +1413,7 @@ BEGIN
 END;
 GO
 
--- 4.6.c Change_Active_Address
+-- Change_Active_Address
 CREATE PROCEDURE Change_Active_Address @customer_id INT, @new_address_id INT
 AS
 BEGIN
@@ -1440,7 +1426,7 @@ BEGIN
 END;
 GO
 
--- 4.6.d Add_Card
+-- Add_Card
 create procedure Add_Card
     @customer_id int, @card_no char(16), @card_holder_name varchar(100), @expiration_date date
 as
@@ -1458,7 +1444,7 @@ begin
 end;
 GO
 
--- 4.6.e Create_Cart
+-- Create_Cart
 create procedure Create_Cart @customer_id int
 as
 begin
@@ -1475,7 +1461,7 @@ begin
 end;
 GO
 
--- 4.6.f Add_To_Cart
+-- Add_To_Cart
 CREATE PROCEDURE Add_To_Cart @cart_id INT, @product_id INT, @quantity INT, @notes VARCHAR(255)
 as
 BEGIN
@@ -1500,6 +1486,7 @@ BEGIN
 
     select @existing = quantity from CartItem where cart_id = @cart_id and product_id = @product_id;
     IF isnull(@existing, 0) + @quantity > 10 RETURN -6;
+    IF isnull(@existing, 0) + @quantity > (SELECT stock FROM Product WHERE product_id = @product_id) RETURN -7;
 
     IF @existing is null
         insert into CartItem (cart_id, product_id, quantity, notes, unit_price)
@@ -1512,7 +1499,7 @@ BEGIN
 END;
 GO
 
--- 4.6.g Remove_From_Cart
+-- Remove_From_Cart
 CREATE PROCEDURE Remove_From_Cart @cart_id INT, @product_id INT
 as
 BEGIN
@@ -1529,7 +1516,7 @@ BEGIN
 END;
 GO
 
--- 4.6.h Calculate_Voucher_Discount
+-- Calculate_Voucher_Discount
 CREATE FUNCTION Calculate_Voucher_Discount (@voucher_id INT, @order_subtotal DECIMAL(10,2))
 RETURNS DECIMAL(10,2)
 AS
@@ -1548,26 +1535,46 @@ BEGIN
 END;
 GO
 
--- h_AssignRiders
-CREATE PROCEDURE h_AssignRiders @order_id INT, @zone_id INT
+-- Accept only the signed-in partner's part of an order.
+CREATE PROCEDURE Accept_SubOrder @suborder_id INT, @partner_id INT
 AS
 BEGIN
-    DECLARE @sub INT, @rider INT;
-    SELECT @sub = MIN(suborder_id) FROM SubOrder WHERE order_id = @order_id AND status = 'Placed';
-    IF @sub IS NULL RETURN 0;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    DECLARE @zone INT, @rider INT;
+    SELECT @zone = o.zone_id
+    FROM SubOrder s WITH (UPDLOCK, HOLDLOCK)
+    JOIN Business b ON b.business_id = s.business_id
+    JOIN Orders o ON o.order_id = s.order_id
+    WHERE s.suborder_id = @suborder_id AND s.status = 'Placed'
+      AND b.partner_id = @partner_id AND b.status = 'Active'
+      AND o.status IN ('Placed', 'In Progress');
+    IF @zone IS NULL
+    BEGIN
+        COMMIT;
+        RETURN -4;
+    END;
 
-    SET @rider = dbo.h_LeastBusyRider(@zone_id);
-    INSERT INTO Delivery (assigned_at, suborder_id, rider_id) VALUES (GETDATE(), @sub, @rider);
-    UPDATE SubOrder SET status = 'Assigned' WHERE suborder_id = @sub;
+    SET @rider = dbo.h_LeastBusyRider(@zone);
+    IF @rider IS NULL
+    BEGIN
+        COMMIT;
+        RETURN -8;
+    END;
 
-    EXEC h_AssignRiders @order_id, @zone_id;
+    INSERT INTO Delivery (assigned_at, suborder_id, rider_id)
+    VALUES (GETDATE(), @suborder_id, @rider);
+    UPDATE SubOrder SET status = 'Assigned' WHERE suborder_id = @suborder_id;
+    COMMIT;
     RETURN 0;
 END;
 GO
 
--- 4.6.i Checkout_Cart
+-- Checkout_Cart
 CREATE PROCEDURE Checkout_Cart
-    @cart_id INT, @voucher_id INT, @payment_method VARCHAR(20), @card_id INT
+    @cart_id INT, @voucher_id INT, @payment_method VARCHAR(20), @card_id INT,
+    @expected_total DECIMAL(10,2) = NULL, @expected_items NVARCHAR(MAX) = NULL,
+    @expected_address VARCHAR(150) = NULL, @expected_customer INT = NULL, @expected_zone INT = NULL
 as
 BEGIN
     DECLARE @status VARCHAR(20), @customer_id INT, @address_id INT, @zone_id INT,
@@ -1577,7 +1584,7 @@ BEGIN
             @v_owner INT, @v_status VARCHAR(20), @v_expiry DATE;
 
     select @status = status, @customer_id = customer_id, @address_id = address_id
-    from Cart where cart_id = @cart_id;
+    from Cart WITH (UPDLOCK) where cart_id = @cart_id;
     IF @customer_id is null or @payment_method is null
        or @payment_method not in ('Cash', 'Card', 'Wallet')
         RETURN -1;
@@ -1624,6 +1631,24 @@ BEGIN
     set @discount = dbo.Calculate_Voucher_Discount(@voucher_id, @subtotal);
     set @total = @subtotal + @fees - @discount;
 
+    -- The signed quote is checked while holding the same locks as the payment.
+    IF @expected_items IS NOT NULL
+    BEGIN
+        IF @expected_total <> @total OR @expected_customer <> @customer_id OR @expected_zone <> @zone_id
+           OR NOT EXISTS (SELECT 1 FROM Address WHERE address_id=@address_id AND description=@expected_address)
+            RETURN -10;
+        IF EXISTS (
+            SELECT ci.product_id, p.business_id, ci.quantity, p.price-p.discount_amount,
+                   ISNULL(ci.notes,'') COLLATE Latin1_General_100_BIN2
+            FROM CartItem ci JOIN Product p ON p.product_id=ci.product_id WHERE ci.cart_id=@cart_id
+            EXCEPT
+            SELECT Product, Business, Quantity, Price, Notes
+            FROM OPENJSON(@expected_items) WITH
+                (Product INT, Business INT, Quantity INT, Price DECIMAL(10,2), Notes VARCHAR(255))
+        ) OR (SELECT COUNT(*) FROM CartItem WHERE cart_id=@cart_id) <> (SELECT COUNT(*) FROM OPENJSON(@expected_items))
+            RETURN -10;
+    END;
+
     IF @payment_method = 'Card'
        and (@card_id is null
             or not exists (select 1 from Card where card_id = @card_id and customer_id = @customer_id
@@ -1634,6 +1659,12 @@ BEGIN
         RETURN -7;
 
     IF dbo.h_LeastBusyRider(@zone_id) is null RETURN -8;
+
+    -- The application calls checkout in a serializable transaction.
+    IF EXISTS (SELECT 1 FROM CartItem ci JOIN Product p WITH (UPDLOCK) ON p.product_id = ci.product_id
+               WHERE ci.cart_id = @cart_id AND p.stock < ci.quantity) RETURN -6;
+    UPDATE p SET stock = p.stock - ci.quantity
+    FROM Product p JOIN CartItem ci ON ci.product_id = p.product_id WHERE ci.cart_id = @cart_id;
 
     update CartItem
     set unit_price = (select p.price - p.discount_amount from Product p
@@ -1651,8 +1682,6 @@ BEGIN
     group by p.business_id
     order by p.business_id;
 
-    EXEC h_AssignRiders @order_id, @zone_id;
-
     IF @voucher_id is not null update Voucher set status = 'Used' where voucher_id = @voucher_id;
 
     insert into Payment (amount, currency, method, transaction_date, refunded_amount, order_id, card_id)
@@ -1666,7 +1695,7 @@ BEGIN
 END;
 GO
 
--- 4.6.j Cancel_Order
+-- Cancel_Order
 CREATE PROCEDURE Cancel_Order @order_id INT
 as
 BEGIN
@@ -1682,7 +1711,7 @@ BEGIN
 END;
 GO
 
--- 4.6.k Reorder
+-- Reorder
 CREATE PROCEDURE Reorder @order_id INT, @address_id INT
 AS
 BEGIN
@@ -1704,7 +1733,7 @@ BEGIN
     FROM CartItem ci
     JOIN Product p ON p.product_id = ci.product_id
     JOIN Business b ON b.business_id = p.business_id
-    WHERE ci.cart_id = @old_cart AND p.is_available = 1 AND b.status = 'Active' AND b.zone_id = @addr_zone;
+    WHERE ci.cart_id = @old_cart AND p.is_available = 1 AND p.stock >= ci.quantity AND b.status = 'Active' AND b.zone_id = @addr_zone;
     IF @copyable = 0 RETURN -9;
 
     EXEC h_SetActiveAddress @customer_id, @address_id;
@@ -1717,12 +1746,12 @@ BEGIN
     FROM CartItem ci
     JOIN Product p ON p.product_id = ci.product_id
     JOIN Business b ON b.business_id = p.business_id
-    WHERE ci.cart_id = @old_cart AND p.is_available = 1 AND b.status = 'Active' AND b.zone_id = @addr_zone;
+    WHERE ci.cart_id = @old_cart AND p.is_available = 1 AND p.stock >= ci.quantity AND b.status = 'Active' AND b.zone_id = @addr_zone;
     RETURN 0;
 END;
 GO
 
--- 4.6.l Submit_Feedback
+-- Submit_Feedback
 create procedure Submit_Feedback
     @suborder_id int, @headline varchar(100), @description varchar(500), @rating int
 as
@@ -1741,7 +1770,7 @@ begin
 end;
 GO
 
--- 4.6.m Rate_Rider
+-- Rate_Rider
 create procedure Rate_Rider @suborder_id int, @rider_rating int
 as
 begin
@@ -1758,7 +1787,7 @@ begin
 end;
 GO
 
--- 4.6.n My_Order_History
+-- My_Order_History
 CREATE FUNCTION My_Order_History (@customer_id INT)
 RETURNS TABLE
 as
@@ -1781,7 +1810,7 @@ RETURN
 );
 GO
 
--- 4.6.o Toggle_Favorite
+-- Toggle_Favorite
 create procedure Toggle_Favorite @customer_id int, @item_id int, @item_type varchar(20)
 as
 begin
@@ -1808,7 +1837,7 @@ begin
 end;
 GO
 
--- 4.6.p My_Favorites
+-- My_Favorites
 CREATE FUNCTION My_Favorites (@customer_id INT)
 RETURNS TABLE
 AS
@@ -1817,7 +1846,7 @@ RETURN
     SELECT p.product_id,
            p.name AS product_name,
            b.name AS business_name,
-           CASE WHEN p.is_available = 1 AND b.status = 'Active' THEN 1 ELSE 0 END AS is_orderable
+           CASE WHEN p.is_available = 1 AND p.stock > 0 AND b.status = 'Active' THEN 1 ELSE 0 END AS is_orderable
     FROM Favorite_Product fp
     JOIN Product p ON p.product_id = fp.product_id
     JOIN Business b ON b.business_id = p.business_id
@@ -1825,7 +1854,7 @@ RETURN
 );
 GO
 
--- 4.6.q Recommended_Products
+-- Recommended_Products
 CREATE FUNCTION Recommended_Products (@customer_id INT)
 RETURNS TABLE
 as
@@ -1846,7 +1875,7 @@ RETURN
           join CartItem ci on ci.cart_id = c.cart_id
           join Product p2 on p2.product_id = ci.product_id
           group by p2.category) cat on cat.category = p.category
-    where p.is_available = 1
+    where p.is_available = 1 AND p.stock > 0
       and b.status = 'Active'
       and not exists (select 1
                       from Orders o
@@ -1857,7 +1886,7 @@ RETURN
 );
 GO
 
--- 4.7.a Set_Rider_Availability
+-- Set_Rider_Availability
 CREATE PROCEDURE Set_Rider_Availability @rider_id INT, @is_available BIT
 as
 BEGIN
@@ -1869,7 +1898,7 @@ BEGIN
 END;
 GO
 
--- 4.7.b My_Active_Deliveries
+-- My_Active_Deliveries
 CREATE FUNCTION My_Active_Deliveries (@rider_id INT)
 RETURNS TABLE
 AS
@@ -1896,7 +1925,7 @@ RETURN
 );
 GO
 
--- 4.7.c Mark_Picked_Up
+-- Mark_Picked_Up
 CREATE PROCEDURE Mark_Picked_Up @delivery_id INT
 AS
 BEGIN
@@ -1914,7 +1943,7 @@ BEGIN
 END;
 GO
 
--- 4.7.d Mark_Delivered
+-- Mark_Delivered
 CREATE PROCEDURE Mark_Delivered @delivery_id INT
 as
 BEGIN
@@ -1934,7 +1963,7 @@ BEGIN
 END;
 GO
 
--- 4.7.e My_Earnings
+-- My_Earnings
 CREATE FUNCTION My_Earnings (@rider_id INT, @from_date DATE, @to_date DATE)
 RETURNS TABLE
 AS
@@ -1951,7 +1980,7 @@ RETURN
 );
 GO
 
--- 4.7.f My_Rating_Summary
+-- My_Rating_Summary
 create function My_Rating_Summary (@rider_id int)
 returns table
 as
@@ -1969,7 +1998,7 @@ return
 );
 GO
 
--- 4.7.g My_Delivery_History
+-- My_Delivery_History
 CREATE FUNCTION My_Delivery_History (@rider_id INT, @from_date DATE, @to_date DATE)
 RETURNS TABLE
 as
@@ -1992,7 +2021,7 @@ RETURN
 );
 GO
 
--- 4.8.a Search_Platform
+-- Search_Platform
 CREATE FUNCTION Search_Platform (@customer_id INT, @keyword VARCHAR(100))
 RETURNS TABLE
 as
@@ -2016,7 +2045,7 @@ RETURN
 );
 GO
 
--- 4.8.b Reconcile_Order_Totals
+-- Reconcile_Order_Totals
 CREATE FUNCTION Reconcile_Order_Totals ()
 RETURNS TABLE
 as
@@ -2037,7 +2066,7 @@ RETURN
 );
 GO
 
--- 4.8.c Nearby_Businesses_By_Category
+-- Nearby_Businesses_By_Category
 CREATE FUNCTION Nearby_Businesses_By_Category (@address_id INT, @product_category VARCHAR(50))
 RETURNS TABLE
 as
@@ -2058,7 +2087,7 @@ RETURN
     inner join Address a on a.address_id = @address_id
     where b.status = 'Active'
       and exists (select 1 from Product p
-                  where p.business_id = b.business_id and p.is_available = 1
+                  where p.business_id = b.business_id and p.is_available = 1 AND p.stock > 0
                     and p.category = @product_category)
     order by CASE WHEN b.zone_id = a.zone_id THEN 1 ELSE 0 END desc,
              zone_avg_delivery_time asc,
@@ -2066,7 +2095,7 @@ RETURN
 );
 GO
 
--- 4.8.d Platform_Health_Snapshot
+-- Platform_Health_Snapshot
 CREATE FUNCTION Platform_Health_Snapshot ()
 RETURNS TABLE
 AS
@@ -2084,16 +2113,6 @@ RETURN
 );
 GO
 
--- h_GetUserId
-create function h_GetUserId (@username varchar(30))
-returns int
-as
-begin
-    declare @user_id int;
-    select @user_id = user_id from Users where username = @username;
-    return @user_id;
-end;
-GO
 
 -- h_ZoneList
 create view h_ZoneList
@@ -2225,7 +2244,7 @@ return
            p.price,
            p.discount_amount,
            p.price - p.discount_amount as final_price,
-           p.is_available
+           p.stock, p.is_available
     from Product p
     inner join Business b on b.business_id = p.business_id
     where b.partner_id = @partner_id
@@ -2391,10 +2410,10 @@ RETURN
            p.category,
            p.price,
            p.discount_amount,
-           p.price - p.discount_amount AS final_price
+           p.stock, p.price - p.discount_amount AS final_price
     FROM Product p
     INNER JOIN Business b ON b.business_id = p.business_id
-    WHERE p.business_id = @business_id AND p.is_available = 1 AND b.status = 'Active'
+    WHERE p.business_id = @business_id AND p.is_available = 1 AND p.stock > 0 AND b.status = 'Active'
 );
 GO
 

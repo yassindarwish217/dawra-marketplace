@@ -23,8 +23,8 @@ public sealed class Html(IAntiforgery antiforgery)
     public IResult Page(HttpContext context, string title, string content, int status = 200)
     {
         var navigation = context.User.Identity?.IsAuthenticated == true
-            ? NavLink(context, "/home", "Workspace") + Flow.Navigation(context) + Post(context, "/logout", "", "Log out")
-            : "<a href='/#roles'>Workspaces</a><a class='nav-signin' href='/login/customer'>Customer sign-in</a>";
+            ? NavLink(context, "/home", context.User.IsInRole("Customer") ? "Account" : "Dashboard") + Flow.Navigation(context) + Post(context, "/logout", "", "Log out")
+            : "<a href='/#roles'>For businesses &amp; riders</a><a class='nav-signin' href='/login/customer'>Log in</a>";
         return Results.Content($$"""
         <!doctype html>
         <html lang='en'>
@@ -34,14 +34,15 @@ public sealed class Html(IAntiforgery antiforgery)
           <title>{{Encode(title)}} · Dawra</title>
           <link rel='icon' href='/images/dawra-icon.png' type='image/png'>
           <link rel='stylesheet' href='/assets/style.css'>
+          <link rel='stylesheet' href='/storefront.css'>
           <script src='/assets/app.js' defer></script>
         </head>
-        <body data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'>
+        <body data-page='{{Encode(context.Request.Path.Value)}}' data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'>
           <a class='skip' href='#content'>Skip to content</a>
-          <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='Dawra home'><span class='brand-mark' aria-hidden='true'>d.</span>Dawra</a>
+          <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='Dawra home'><span class='brand-mark' aria-hidden='true'>d</span>dawra</a>
           <nav aria-label='Main navigation'>{{navigation}}</nav></div></header>
+          <div class='progress' role='status' hidden>Loading…</div>
           <main id='content'>{{content}}</main>
-          <footer><strong>Dawra</strong><span>Local Delivery Marketplace</span></footer>
         </body>
         </html>
         """, "text/html; charset=utf-8", statusCode: status);
@@ -53,7 +54,7 @@ public sealed class Html(IAntiforgery antiforgery)
         bool current = url switch
         {
             "/home" => path is "/admin" or "/customer" or "/partner" or "/rider",
-            "/shop" => path == "/shop" || context.Request.Path.StartsWithSegments("/shop/business"),
+            "/shop" => path == "/shop" || context.Request.Path.StartsWithSegments("/shop/business") || context.Request.Path.StartsWithSegments("/shop/product"),
             _ => context.Request.Path.StartsWithSegments(url)
         };
         return $"<a href='{Encode(url)}'{(current ? " aria-current='page'" : "")}>{Encode(label)}</a>";
@@ -82,7 +83,7 @@ public sealed class Html(IAntiforgery antiforgery)
     public static string Table(string title, IEnumerable<Row> rows, params (string Key, string Label)[] columns)
     {
         var body = string.Concat(rows.Select(row => "<tr>" + string.Concat(columns.Select(c =>
-            $"<td>{Encode(Format(row.GetValueOrDefault(c.Key)))}</td>")) + "</tr>"));
+            $"<td data-label='{Encode(c.Label)}'>{Encode(Format(row.GetValueOrDefault(c.Key)))}</td>")) + "</tr>"));
         if (body.Length == 0) return $"<section class='panel' id='{Flow.Slug(title)}'><h2>{Encode(title)}</h2><p class='muted'>No records to show.</p></section>";
         return $"<section class='panel' id='{Flow.Slug(title)}'><h2>{Encode(title)}</h2><div class='table-scroll'><table aria-label='{Encode(title)}'><thead><tr>" +
                         string.Concat(columns.Select(c => $"<th scope='col'>{Encode(c.Label)}</th>")) + "</tr></thead><tbody>" + body + "</tbody></table></div></section>";

@@ -4,14 +4,19 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<Database>();
 builder.Services.AddSingleton<Html>();
+builder.Services.AddScoped<IPasswordHasher<string>, PasswordHasher<string>>();
+builder.Services.AddScoped<AccountAccess>();
+builder.Services.AddScoped<SessionEvents>();
 builder.Services.AddAntiforgery();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
-    options.Cookie.Name = "Marketplace.Session";
+    options.EventsType = typeof(SessionEvents);
+    options.Cookie.Name = "Dawra.Session";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.LoginPath = "/";
@@ -34,7 +39,8 @@ app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
-    context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers.CacheControl = "no-cache, no-store";
+    context.Response.Headers.Pragma = "no-cache";
     var html = context.RequestServices.GetRequiredService<Html>();
     try
     {
@@ -45,11 +51,27 @@ app.Use(async (context, next) =>
         await html.Page(context, "Form expired", Html.Heading("Try again", "This form has expired", "Go back to your workspace and reopen the form.") +
             Html.Link("/", "Back to start"), 400).ExecuteAsync(context);
     }
+    catch (SqlException ex) when (!context.Response.HasStarted && ex.Number is 2601 or 2627 or 1205)
+    {
+        app.Logger.LogWarning("Conflicting write on {Path} ({Number}) request {TraceId}",
+            context.Request.Path, ex.Number, context.TraceIdentifier);
+        await html.Page(context, "Conflict", Html.Heading("Try again", "This record changed",
+            "Refresh the page and check the latest values before trying again.") +
+            Html.Link("/home", "My workspace"), 409).ExecuteAsync(context);
+    }
     catch (SqlException ex) when (!context.Response.HasStarted)
     {
-        app.Logger.LogWarning("SQL Server request failed with error number {Number}", ex.Number);
+        app.Logger.LogError("Database error {Number} in {Procedure} on {Path} request {TraceId}",
+            ex.Number, ex.Procedure, context.Request.Path, context.TraceIdentifier);
         await html.Page(context, "Database unavailable", Html.Heading("SQL Server", "We couldn’t complete that action", "Check that SQL Server is running, then try again.") +
             Html.Link("/", "Back to start"), 503).ExecuteAsync(context);
+    }
+    catch (Exception ex) when (!context.Response.HasStarted && !context.RequestAborted.IsCancellationRequested)
+    {
+        app.Logger.LogError("Unexpected {ExceptionType} on {Path} request {TraceId}",
+            ex.GetType().Name, context.Request.Path, context.TraceIdentifier);
+        await html.Page(context, "Unexpected error", Html.Heading("Something went wrong", "Please try again",
+            $"Reference {context.TraceIdentifier}") + Html.Link("/", "Home"), 500).ExecuteAsync(context);
     }
 });
 app.UseStatusCodePages(async status =>
@@ -61,6 +83,19 @@ app.UseStatusCodePages(async status =>
         "It may belong to another account or no longer exist. Use the menu to go back to your workspace.") +
         Html.Link(context.User.Identity?.IsAuthenticated == true ? "/home" : "/", "Back to my workspace"), 404).ExecuteAsync(context);
 });
+app.UseStaticFiles();
+// Public CSS and JavaScript require no session lookup.
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsGet(context.Request.Method))
+    {
+        if (context.Request.Path == "/assets/style.css")
+            { await Results.Text(Assets.Style, "text/css").ExecuteAsync(context); return; }
+        if (context.Request.Path == "/assets/app.js")
+            { await Results.Text(Assets.Script, "text/javascript").ExecuteAsync(context); return; }
+    }
+    await next(context);
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -71,9 +106,6 @@ app.Use(async (context, next) =>
     await next(context);
 });
 
-app.UseStaticFiles();
-app.MapGet("/assets/style.css", () => Results.Text(Assets.Style, "text/css"));
-app.MapGet("/assets/app.js", () => Results.Text(Assets.Script, "text/javascript"));
 app.MapGet("/denied", (HttpContext context, Html html) => html.Page(context, "Access denied",
     Html.Heading("Account access", "This page belongs to another role", "Return to your own workspace to continue.") +
     Html.Link("/home", "My workspace"), 403));

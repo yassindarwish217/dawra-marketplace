@@ -7,5 +7,9 @@ obj/
 .env.*
 appsettings.Local.json
 appsettings.*.Local.json
-database/MS3_Database_Solution.sql
-database/seed_data.sql
+TestResults/
+*.trx
+*.mdf
+*.ldf
+*.bak
+database/local/
