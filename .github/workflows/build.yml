@@ -28,5 +28,5 @@ jobs:
           .\scripts\Initialize-Dawra.ps1 -Server '(localdb)\DawraCI' -Database DawraQA_CI
       - name: Run unit and SQL integration tests
         env:
-          DawraTestConnection: 'Server=(localdb)\DawraCI;Database=DawraQA_CI;Integrated Security=True;TrustServerCertificate=True'
+          DawraTestConnection: 'Server=(localdb)\DawraCI;Database=DawraQA_CI;Integrated Security=True;Encrypt=False'
         run: dotnet test tests/Dawra.Tests.csproj -c Release --logger "console;verbosity=normal"

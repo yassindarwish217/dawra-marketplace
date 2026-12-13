@@ -57,7 +57,8 @@ $connectionString = [System.Data.SqlClient.SqlConnectionStringBuilder]::new()
 $connectionString['Data Source'] = $Server
 $connectionString['Initial Catalog'] = 'master'
 $connectionString['Integrated Security'] = $true
-$connectionString['Encrypt'] = $true
+# LocalDB runs under the current Windows user over a local named pipe.
+$connectionString['Encrypt'] = -not $Server.StartsWith('(localdb)\', [StringComparison]::OrdinalIgnoreCase)
 $connectionString['TrustServerCertificate'] = $true
 $connection = [System.Data.SqlClient.SqlConnection]::new($connectionString.ConnectionString)
 try {
