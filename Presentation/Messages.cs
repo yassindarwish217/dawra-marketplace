@@ -1,6 +1,6 @@
 namespace Marketplace;
 
-// The message shown for a Milestone 2 return code, worded for the action the user just tried (Table 3.1).
+// Explain database return codes in the context of the current action.
 // Codes that have no entry for an action fall back to Html.CodeMessage.
 internal static class Messages
 {
@@ -42,6 +42,9 @@ internal static class Messages
 
         // Rider
         [("availability", -1)] = "Your availability could not be changed. Refresh the page and try again.",
+        [("accepted", -1)] = "Choose a valid order.",
+        [("accepted", -4)] = "This order is no longer awaiting your acceptance.",
+        [("accepted", -8)] = "No rider is available. Try accepting again in a few minutes.",
         [("delivery", -1)] = "This delivery no longer exists. Refresh the page.",
         [("delivery", -3)] = "This delivery is not assigned to you.",
         [("delivery", -4)] = "This delivery already moved to another step. Refresh the page to see where it is now.",
@@ -73,6 +76,10 @@ internal static class Messages
         [("saved-card", -2)] = "This card is already saved.",
 
         // Customer: cart and checkout
+        [("inventory", -1)] = "Enter a whole number of units, zero or more.",
+        [("inventory", -4)] = "Stock changed while you were editing. Check the current count and try again.",
+        [("added-item", -7)] = "There are too few units left. Choose a smaller quantity.",
+        [("checkout", -6)] = "Stock changed. Remove the affected item and choose a smaller quantity.",
         [("created", -1)] = "Choose an active address before creating a cart.",
         [("created", -2)] = "Your active address already has a cart. Open it from Cart.",
         [("created", -3)] = "Your account is blacklisted, so you cannot create a cart. Contact support.",
@@ -88,6 +95,7 @@ internal static class Messages
         [("checkout", -5)] = "A business in your cart does not deliver to your active address. Remove its products or change your active address.",
         [("checkout", -7)] = "The payment cannot be made. Choose a saved card that has not expired, pay Cash, or make sure your wallet balance covers the total.",
         [("checkout", -8)] = "No rider is available in your zone right now. Try again in a few minutes.",
+        [("checkout", -11)] = "The order exceeds the payment limit. Reduce the quantity or split the order.",
         [("checkout", -9)] = "Your cart is empty. Add products before checking out.",
 
         // Customer: orders

@@ -68,7 +68,7 @@ internal static class Flow
             return Item("/shop", "Browse") + Item("/shop/cart", "Cart") + Item("/shop/orders", "Orders")
                 + Item("/shop/favorites", "Saved") + Item("/shop/addresses", "Addresses");
         if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Manage business") + Item("/partner/reports", "Reports");
-        if (context.User.IsInRole("Rider")) return Item("/rider/reports", "Reports");
+        if (context.User.IsInRole("Rider")) return Item("/rider/reports", "History & earnings");
         if (context.User.IsInRole("Admin")) return Item("/admin/manage", "Manage") + Item("/admin/reports", "Reports");
         return "";
     }

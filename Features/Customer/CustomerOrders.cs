@@ -71,7 +71,7 @@ internal static class CustomerOrders
         var zoneMinutes = Convert.ToDouble(performance?.GetValueOrDefault("avg_tracking_time") ?? 0d, CultureInfo.InvariantCulture);
         // Order times are written with SQL Server's GETDATE(), so "now" must come from the same clock (the web server may be in another time zone).
         var now = (DateTime)(await db.QueryAsync("SELECT GETDATE() AS now", ct)).Single()["now"]!;
-        var content = Heading("Customer", $"Order {id}", order.Text("zone_name")) +
+        var content = $"<div class='tracking'>{Heading("Order tracking", $"Order {id}", order.Text("zone_name"))}</div>" +
             Message(ctx, ("cancelled", "Order cancelled. The refund was recorded."), ("feedback", "Feedback submitted. Thank you."), ("rated", "Rider rating submitted. Thank you.")) +
             Panel("Order summary", $"<p class='status'>{Encode(order.Text("status"))}</p><p>Total {EGP(Number(order, "total_amount"))}" +
                 (Number(order, "discount_amount") > 0 ? $" (voucher saved {EGP(Number(order, "discount_amount"))})" : "") + $" · {Encode(order.Text("payment_method"))}</p>" +
@@ -80,7 +80,8 @@ internal static class CustomerOrders
         {
             string status = part.Text("status");
             string body = Tracker(status, order.GetValueOrDefault("order_date"), part.GetValueOrDefault("assigned_at"), part.GetValueOrDefault("picked_up_at"), part.GetValueOrDefault("delivered_at")) +
-                $"<p class='status'>{Encode(status)}</p>" + $"<p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>" +
+                (status == "Placed" ? "<p class='status'>Awaiting store acceptance</p>" :
+                    $"<p class='status'>{Encode(status)}</p><p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>") +
                 $"<p>Products {EGP(Number(part, "total_price"))} · Delivery {EGP(Number(part, "delivery_fee"))}</p>";
             body += Estimate(status, order, part, zoneMinutes, now);
             if (status == "Delivered")
@@ -167,12 +168,26 @@ internal static class CustomerOrders
         var ct = ctx.RequestAborted;
         var addresses = await db.QueryAsync("SELECT * FROM dbo.h_MyAddresses(@id) ORDER BY description", ct, Int("@id", UserId(ctx)));
         var zones = await db.QueryAsync("SELECT * FROM dbo.h_ZoneList ORDER BY zone_name", ct);
-        string content = Heading("Customer", "Edit addresses", "Update the description or zone of a saved address.") + Message(ctx, ("saved", "Address updated."));
-        foreach (var address in addresses)
-            content += Panel(address.Text("description"), html.Post(ctx, "/shop/addresses", Hidden("address_id", address.Number("address_id")) +
-                Input("Description", "description", 150, extra: Value(address.Text("description"))) +
-                Select("Zone", "zone_id", Options(zones, "zone_id", "zone_name"), address.Text("zone_id")), "Save changes"));
-        return html.Page(ctx, "Edit addresses", content + Link("/customer", "Add, activate or delete an address"));
+        string content = Heading("Delivery", "Saved addresses", "Choose where your next order goes.") +
+            Message(ctx, ("saved", "Address updated."), ("added", "Address added and made active."),
+                ("deleted", "Address deleted."), ("active", "Active address changed."));
+        if (addresses.Count == 0) content += "<p>Add your first address to see stores in your area.</p>";
+        foreach (var address in addresses.OrderByDescending(a => a.Flag("is_active")))
+        {
+            var id = Hidden("address_id", address.Number("address_id"));
+            var active = address.Flag("is_active") ? "<span class='status'>Delivering here</span>" :
+                html.Post(ctx, "/customer/address", Hidden("action", "activate") + id, "Make active");
+            content += Panel(address.Text("description"), $"<p>{Encode(address.Text("zone_name"))}</p>" +
+                $"<div class='actions'>{active}" +
+                html.Post(ctx, "/customer/address", Hidden("action", "delete") + id, "Delete", "Delete this address?") +
+                "</div><details><summary>Edit address</summary>" + html.Post(ctx, "/shop/addresses", id +
+                    Input("Description", "description", 150, extra: Value(address.Text("description"))) +
+                    Select("Zone", "zone_id", Options(zones, "zone_id", "zone_name"), address.Text("zone_id")), "Save changes") +
+                "</details>");
+        }
+        content += Panel("Add an address", html.Post(ctx, "/customer/address", Hidden("action", "add") +
+            Input("New address", "description", 150) + Select("Zone", "zone_id", Options(zones, "zone_id", "zone_name")), "Add address"));
+        return html.Page(ctx, "Saved addresses", content);
     }
 
     private static async Task<IResult> EditAddress(HttpContext ctx, Database db)

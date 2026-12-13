@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Net.Mail;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using static Marketplace.Html;
 
 namespace Marketplace;
@@ -29,7 +27,7 @@ public static class Accounts
 
     private static IResult Landing(HttpContext context, Html html)
     {
-        if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
+        if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect(context.User.IsInRole("Customer") ? "/shop" : "/home");
 
         var descriptions = new Dictionary<string, string>
         {
@@ -49,20 +47,20 @@ public static class Accounts
         return html.Page(context, "Local delivery marketplace", """
             <section class='hero' aria-labelledby='hero-title'>
               <div class='hero-copy'>
-                <p class='eyebrow'>Neighborhood delivery</p>
-                <h1 id='hero-title'>Shop close<br>to home.</h1>
-                <p class='hero-description'>Find nearby restaurants and pharmacies, place an order, and track delivery to your door.</p>
+                <p class='eyebrow'>Local delivery · Cairo</p>
+                <h1 id='hero-title'>Your neighborhood,<br><em>delivered.</em></h1>
+                <p class='hero-description'>From hot koshary to pharmacy essentials, get what you need from stores around the corner.</p>
                 <div class='hero-actions'>
-                  <a class='button' href='/login/customer'>Shop as a customer <span aria-hidden='true'>↗</span></a>
+                  <a class='button' href='/login/customer'>Start shopping <span aria-hidden='true'>↗</span></a>
                   <a class='hero-link' href='/register/customer'>Create an account</a>
                 </div>
               </div>
               <div class='hero-media'>
-                <img src='/images/neighborhood-delivery.jpg' width='1200' height='900' fetchpriority='high' alt='A courier carrying an orange delivery bag past a neighborhood market.'>
+                <img src='/images/courier.jpg' width='1200' height='800' fetchpriority='high' alt='A Dawra courier rides through Cairo.'>
               </div>
             </section>
             <section class='role-section' id='roles' aria-labelledby='roles-title'>
-              <div class='section-heading'><h2 id='roles-title'>Choose a workspace</h2></div>
+              <div class='section-heading'><h2 id='roles-title'>Your place in Dawra</h2></div>
             """ + $"<div class='role-grid landing-roles'>{cards}</div></section>");
     }
 
@@ -70,7 +68,7 @@ public static class Accounts
     {
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
         var fields = Input("Username", "username", 30, extra: "autocomplete='username'") +
-            Input("Password", "password", 30, "password", extra: "autocomplete='current-password'");
+            Input("Password", "password", AccountAccess.PasswordLimit, "password", extra: "autocomplete='current-password'");
         var form = html.Post(context, $"/login/{role}", fields, "Log in");
         var register = role == "Admin" ? "" : Link($"/register/{role}", "Create an account");
         return html.Page(context, $"{role} login", "<section class='auth panel'>" +
@@ -79,27 +77,21 @@ public static class Accounts
             form + $"<div class='actions'>{register}{Link("/#roles", "Change role")}</div></section>", status);
     }
 
-    private static async Task<IResult> SignIn(HttpContext context, Html html, Database database, string role)
+    private static async Task<IResult> SignIn(HttpContext context, Html html, Database database, AccountAccess access, string role)
     {
         if (Role(role) is not { } selected) return Results.NotFound();
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var username = form["username"].ToString().Trim();
         var password = form["password"].ToString();
-        if (username.Length is < 1 or > 30 || password.Length is < 1 or > 30)
-            return Login(context, html, selected, "Enter a username and password of up to 30 characters.", status: 400);
+        if (username.Length is < 1 or > 30 || password.Length is < 1 or > AccountAccess.PasswordLimit)
+            return Login(context, html, selected, "Enter your username and password.", status: 400);
         if (!database.IsConfigured) return Login(context, html, selected, "The database connection has not been configured.", status: 503);
-        // The function name comes from the closed list of supported roles.
-        var rows = await database.QueryAsync($"""
-            SELECT CASE WHEN dbo.{selected}LoginValidation(@username, @password) = 1
-                        THEN dbo.h_GetUserId(@username) END AS user_id;
-            """, context.RequestAborted, Database.Text("@username", username, 30), Database.Text("@password", password, 30));
-        if (rows.Single().GetValueOrDefault("user_id") is not int id)
+        var principal = await access.AuthenticateAsync(username, password, selected, context.RequestAborted);
+        if (principal is null)
             return Login(context, html, selected, "Wrong username or password.", status: 401);
-        var claims = new[] { new Claim(ClaimTypes.NameIdentifier, id.ToString(CultureInfo.InvariantCulture)),
-            new Claim(ClaimTypes.Name, username), new Claim(ClaimTypes.Role, selected) };
-        await context.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
-        return Results.Redirect("/home");
+        await context.SignInAsync(principal);
+        return Results.Redirect(selected == "Customer" ? "/shop" : "/home");
     }
 
     private static async Task<IResult> RegisterPage(HttpContext context, Html html, Database database, string role, string? error = null, int status = 200)
@@ -108,7 +100,7 @@ public static class Accounts
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
         var fields = Input("First name", "first_name", 30) + Input("Middle name", "middle_name", 30, required: false) +
             Input("Last name", "last_name", 30) + Input("Username", "username", 30, extra: "autocomplete='username'") +
-            Input("Password", "password", 30, "password", extra: "autocomplete='new-password'") +
+            Input("Password (12–128 characters)", "password", AccountAccess.PasswordLimit, "password", extra: "minlength='12' autocomplete='new-password'") +
             Input("Email", "email", 100, "email") + Input("Phone", "phone", 11, "tel", extra: "pattern='[0-9]{11}' inputmode='numeric'") +
             Input("Date of birth", "dob", type: "date", required: false);
         if (selected == "Rider")
@@ -126,7 +118,7 @@ public static class Accounts
             $"<div class='actions'>{Link($"/login/{selected}", "Already registered? Log in")}</div></section>", status);
     }
 
-    private static async Task<IResult> Register(HttpContext context, Html html, Database database, string role)
+    private static async Task<IResult> Register(HttpContext context, Html html, Database database, AccountAccess access, string role)
     {
         if (Role(role) is not { } selected || selected == "Admin") return Results.NotFound();
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
@@ -137,17 +129,17 @@ public static class Accounts
         var dob = Field("dob");
         DateOnly? birthday = DateOnly.TryParseExact(dob, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed) ? parsed : null;
         if (!Size("first_name", 30) || !Size("last_name", 30) || Field("middle_name").Length > 30 ||
-            !Size("username", 30) || password.Length is < 1 or > 30 || !Size("email", 100) ||
+            !Size("username", 30) || !AccountAccess.ValidNewPassword(password) || !Size("email", 100) ||
             !MailAddress.TryCreate(Field("email"), out var email) || email.Address != Field("email") ||
             Field("phone").Length != 11 || !Field("phone").All(char.IsAsciiDigit) ||
             (dob.Length != 0 && (birthday is null || birthday > DateOnly.FromDateTime(DateTime.Today))))
-            return await RegisterPage(context, html, database, selected, "Check the required fields, email, date of birth and 11-digit phone number.", 400);
+            return await RegisterPage(context, html, database, selected, "Check your password (12–128 characters), email, date of birth and 11-digit phone number.", 400);
         if (!database.IsConfigured) return await RegisterPage(context, html, database, selected, "The database connection has not been configured.", 503);
         var args = new List<Microsoft.Data.SqlClient.SqlParameter>
         {
             Database.Text("@first_name", Field("first_name"), 30), Database.Text("@middle_name", Field("middle_name"), 30),
             Database.Text("@last_name", Field("last_name"), 30), Database.Text("@username", Field("username"), 30),
-            Database.Text("@password", password, 30), Database.Text("@email", Field("email"), 100),
+            Database.Text("@password_hash", access.Hash(Field("username"), password), 256), Database.Text("@email", Field("email"), 100),
             Database.Text("@phone", Field("phone"), 11, true), Database.Date("@dob", birthday)
         };
         if (selected == "Rider")

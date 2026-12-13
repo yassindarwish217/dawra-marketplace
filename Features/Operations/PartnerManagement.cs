@@ -46,24 +46,33 @@ internal static class PartnerManagement
             return html.Page(c, "Manage business", content);
         }
         var phones = await db.QueryAsync("SELECT * FROM dbo.h_BusinessPhones(@id)", c.RequestAborted, Int("@id", business.Number("business_id")));
-        content += Panel(business.Text("business_name"), $"<p class='status'>{Encode(business.Text("status"))}</p>" +
+        content += JumpLinks("Add a product", "Inventory") + Panel(business.Text("business_name"), $"<p class='status'>{Encode(business.Text("status"))}</p>" +
             (business.Text("suspension_reason") is { Length: > 0 } reason ? Notice(reason) : "") +
-            Form("profile", FieldInput("Opening hour", "opening", "time", Value(business.Text("opening_hour"))) +
-                FieldInput("Closing hour", "closing", "time", Value(business.Text("closing_hour"))) +
+            Form("profile", FieldInput("Opening hour", "opening", "time", Value(Format(business["opening_hour"]))) +
+                FieldInput("Closing hour", "closing", "time", Value(Format(business["closing_hour"]))) +
                 FieldInput("Website", "website", "url", "maxlength='255' " + Value(business.Text("link_website"))) + Phone(), "Update business")) +
             Table("Business phones", phones, ("phone", "Phone"));
         var products = await db.QueryAsync("SELECT * FROM dbo.h_MyProducts(@id) ORDER BY product_name", c.RequestAborted, Int("@id", UserId(c)));
-        content += Panel("Add a product", Form("product", ProductFields(null), "Add product"));
+        content += Panel("Add a product", "<p>Set the stock count after creating a product to list it in the store.</p>" +
+            Form("product", ProductFields(null), "Add product"));
+        content += "<h2 id='inventory'>Inventory</h2><div class='inventory'>";
         foreach (var product in products)
         {
             var id = Hidden("product", product.Text("product_id"));
             bool available = product.Flag("is_available");
-            content += Panel(product.Text("product_name"), Form("product", id + ProductFields(product), "Save product") +
+            int stock = product.Number("stock");
+            string status = !available ? "Paused" : stock == 0 ? "Sold out" : stock <= 5 ? "Low stock" : "Listed";
+            content += Panel(product.Text("product_name"),
+                $"<span class='status'>{status}</span> · {EGP(Number(product, "final_price"))}" +
+                Form("inventory", id + Hidden("expected", stock) +
+                    FieldInput("Units in stock", "units", "number", $"required min='0' max='2147483647' value='{stock}'"), "Update stock") +
                 Form("availability", id + Hidden("available", available ? "0" : "1"), available ? "Deactivate" : "Reactivate") +
+                "<details><summary>Product details and promotion</summary>" +
+                Form("product", id + ProductFields(product), "Save product") +
                 Form("discount", id + FieldInput("Discount amount (EGP). Enter 0 to remove it.", "discount", "number",
-                    $"min='0' max='{(Number(product, "price") / 2).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}' step='0.01' required " + Value(product.Text("discount_amount"))), "Save discount"));
+                    $"min='0' max='{(Number(product, "price") / 2).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}' step='0.01' required " + Value(product.Text("discount_amount"))), "Save discount") + "</details>");
         }
-        return html.Page(c, "Manage business", content);
+        return html.Page(c, "Manage business", content + "</div>");
     }
 
     private static string Phone() => FieldInput("Add phone (11 digits)", "phone", "tel", "pattern='[0-9]{11}' maxlength='11'");
@@ -102,6 +111,11 @@ internal static class PartnerManagement
                     Text("@name", f.Field("name"), 100), Text("@description", f.Field("description"), 255), Text("@category", f.Field("category"), 50),
                     Money("@price", price), Flag("@is_available", product?.Flag("is_available") ?? true));
                 break;
+            case "inventory" when productId.HasValue && int.TryParse(f.Field("units"), out int units) && units >= 0 &&
+                int.TryParse(f.Field("expected"), out int expected):
+                code = await db.ExecuteAsync("dbo.Set_Inventory", ct, Int("@partner_id", UserId(c)),
+                    Int("@product_id", productId.Value), Int("@expected", expected), Int("@units", units));
+                break;
             case "availability" when productId.HasValue && f.Field("available") is "0" or "1":
                 code = await db.ExecuteAsync("dbo.Toggle_Product_Status", ct, Id("@product_id", productId), Flag("@is_available", f.Field("available") == "1"));
                 break;
@@ -110,7 +124,7 @@ internal static class PartnerManagement
                 break;
             default: code = -1; break;
         }
-        var about = f.Field("action") switch { "availability" => "availability-product", "discount" => "discount", _ => "product" };
+        var about = f.Field("action") switch { "inventory" => "inventory", "availability" => "availability-product", "discount" => "discount", _ => "product" };
         return Done(Path, code, "saved", about);
     }
 

@@ -1,4 +1,3 @@
-using System.Text;
 using static Marketplace.Html;
 using static Marketplace.Database;
 
@@ -13,12 +12,16 @@ public static class Workspaces
         app.MapGet("/admin", Admin).RequireAuthorization(policy => policy.RequireRole("Admin"));
         app.MapPost("/admin/approval", Approval).RequireAuthorization(policy => policy.RequireRole("Admin"));
         app.MapGet("/partner", Partner).RequireAuthorization(policy => policy.RequireRole("Partner"));
+        app.MapPost("/partner/accept", Accept).RequireAuthorization(policy => policy.RequireRole("Partner"));
         app.MapGet("/rider", Rider).RequireAuthorization(policy => policy.RequireRole("Rider"));
         app.MapPost("/rider/availability", Availability).RequireAuthorization(policy => policy.RequireRole("Rider"));
         app.MapPost("/rider/delivery", Delivery).RequireAuthorization(policy => policy.RequireRole("Rider"));
         app.MapGet("/customer", Customer).RequireAuthorization(policy => policy.RequireRole("Customer"));
         app.MapPost("/customer/address", Address).RequireAuthorization(policy => policy.RequireRole("Customer"));
     }
+
+    private static string Dashboard(string role, string name, string subtitle, string links) =>
+        $"<section class='dashboard'>{Heading(role, name, subtitle)}<div class='actions'>{links}</div></section>";
 
     private static IResult Setup(HttpContext context, Html html) => html.Page(context, "Connect the database",
         Heading("SQL Server", "Database connection required", "Configure the SQL Server connection, then reopen the workspace."), 503);
@@ -51,8 +54,19 @@ public static class Workspaces
             html.Post(context, "/admin/approval", Hidden("business_id", b.Text("business_id")) + Hidden("action", "reject"), "Reject", "Reject this application? The partner can apply again.") + "</div></article>"));
         var metrics = new (string Key, string Label)[] { ("active_businesses", "Active businesses"), ("available_riders", "Available riders"),
             ("orders_today", "Orders today"), ("avg_delivery_time_today", "Avg. delivery minutes"), ("low_ratings_today", "Low ratings today") };
-        var content = Heading(profile.Text("role"), profile.Text("admin_name"),
-            profile.Text("zone_name").Length > 0 ? "Managing " + profile.Text("zone_name") : "Marketplace overview") +
+        var queue = await db.QueryAsync("""
+            SELECT s.order_id, b.name AS business_name, s.status, z.zone_name,
+                   DATEDIFF(minute,o.order_date,GETDATE()) AS minutes_open
+            FROM dbo.SubOrder s JOIN dbo.Orders o ON o.order_id=s.order_id
+            JOIN dbo.Business b ON b.business_id=s.business_id
+            JOIN dbo.Zone z ON z.zone_id=b.zone_id
+            WHERE s.status IN ('Placed','Assigned','Picked Up') AND dbo.h_AdminCanManageBusiness(@id,b.business_id)=1
+            ORDER BY o.order_date, s.suborder_id
+            """, ct, Int("@id", UserId(context)));
+        var content = Dashboard(profile.Text("role"), "Operations",
+            profile.Text("zone_name").Length > 0 ? "Managing " + profile.Text("zone_name") : "Marketplace overview",
+            Link("/admin/manage", "Manage marketplace", "button") + Link("/admin/reports", "Platform reports") +
+            (profile.Text("role") == "Super Admin" ? Link("/admin/users", "User directory") : "")) +
             Flash(context, new Dictionary<string, string> { ["approved"] = "Business approved.", ["rejected"] = "Business rejected." }) +
             "<section aria-labelledby='health'><h2 id='health'>Platform health today</h2><div class='metric-grid'>" +
             string.Concat(metrics.Select(m => Metric(m.Label, Format(snapshot?.GetValueOrDefault(m.Key))))) + "</div></section>" +
@@ -60,6 +74,8 @@ public static class Workspaces
                 Table("Order discrepancies", discrepancies, ("order_id", "Order"), ("expected_total", "Expected"), ("order_total", "Recorded"), ("payment_amount", "Paid"))) +
             "<section aria-labelledby='approvals'><h2 id='approvals'>Pending business approvals</h2>" +
             (cards.Length == 0 ? "<p class='muted'>There are no businesses waiting for your review.</p>" : $"<div class='role-grid'>{cards}</div>") + "</section>";
+        content += Table("Live order queue", queue, ("order_id", "Order"), ("business_name", "Store"),
+            ("zone_name", "Zone"), ("status", "Stage"), ("minutes_open", "Minutes since checkout"));
         return html.Page(context, "Admin workspace", content);
     }
 
@@ -83,15 +99,58 @@ public static class Workspaces
         var content = Heading("Partner", "My business", "Review your business status and product catalog.");
         if (business is null)
             return html.Page(context, "Partner workspace", content + "<section class='panel'><h2>No business registered</h2><p>Register your business to start selling. An admin reviews it before it goes live.</p>" + Link("/partner/manage", "Register my business", "button") + "</section>");
-        var products = await db.QueryAsync("SELECT * FROM dbo.h_MyProducts(@id)", ct, Int("@id", id));
-        var phones = await db.QueryAsync("SELECT * FROM dbo.h_BusinessPhones(@id)", ct, Int("@id", business.Number("business_id")));
-        content += "<section class='panel'><h2>Business profile</h2>" +
-            $"<p class='status'>{Encode(business.Text("status"))}</p><p>{Encode(business.Text("business_name"))}</p>" +
-            (business.Text("suspension_reason").Length > 0 ? Notice(business.Text("suspension_reason")) : "") + "</section>" +
-            Table("Business phones", phones, ("phone", "Phone")) +
-            Table("Product catalog", products, ("product_name", "Product"), ("category", "Category"), ("price", "Price (EGP)"),
-                ("discount_amount", "Discount (EGP)"), ("is_available", "Available"));
+        var incoming = await db.QueryAsync("""
+            SELECT s.order_id, s.suborder_id, p.name AS product, ci.quantity, ci.notes
+            FROM dbo.SubOrder s
+            JOIN dbo.Orders o ON o.order_id = s.order_id
+            JOIN dbo.CartItem ci ON ci.cart_id = o.cart_id
+            JOIN dbo.Product p ON p.product_id = ci.product_id AND p.business_id = s.business_id
+            WHERE s.business_id = @business AND s.status = 'Placed'
+            ORDER BY s.order_id, p.name
+            """, ct, Int("@business", business.Number("business_id")));
+        var orders = await db.QueryAsync("""
+            SELECT o.order_id, o.order_date, s.status, s.total_price, d.delivered_at
+            FROM dbo.SubOrder s JOIN dbo.Orders o ON o.order_id=s.order_id
+            LEFT JOIN dbo.Delivery d ON d.suborder_id=s.suborder_id
+            WHERE s.business_id=@business ORDER BY o.order_date DESC, o.order_id DESC
+            """, ct, Int("@business", business.Number("business_id")));
+        var products = await db.QueryAsync("SELECT * FROM dbo.h_MyProducts(@id) ORDER BY stock, product_name", ct, Int("@id", id));
+        content = Dashboard("Partner", business.Text("business_name"),
+            $"{business.Text("zone_name")} · {business.Text("status")} · {Hours(business["opening_hour"], business["closing_hour"])}",
+            Link("/partner/manage#inventory", "Manage inventory", "button") + Link("/partner/reports", "Sales reports")) +
+            "<div class='metric-grid'>" +
+            Metric("Awaiting acceptance", incoming.Select(r => r.Number("suborder_id")).Distinct().Count().ToString()) +
+            Metric("In delivery", orders.Count(o => o.Text("status") is "Assigned" or "Picked Up").ToString()) +
+            Metric("Delivered sales · all time", Flow.EGP(orders.Where(o => o.Text("status") == "Delivered").Sum(o => Flow.Number(o, "total_price")))) +
+            Metric("Products at 5 units or less", products.Count(p => p.Number("stock") <= 5).ToString()) + "</div>";
+        content += Flow.Message(context, ("accepted", "Order accepted and rider assigned.")) +
+            "<section><h2>Incoming orders</h2>";
+        if (incoming.Count == 0) content += "<p>No orders waiting for acceptance.</p>";
+        foreach (var group in incoming.GroupBy(row => row.Number("suborder_id")))
+        {
+            var items = string.Concat(group.Select(row =>
+                $"<li>{row.Number("quantity")} × {Encode(row.Text("product"))} {Encode(row.Text("notes"))}</li>"));
+            content += $"<article class='panel'><h3>Order {group.First().Number("order_id")}</h3><ul>{items}</ul>" +
+                html.Post(context, "/partner/accept", Hidden("suborder_id", group.Key), "Accept order") + "</article>";
+        }
+        content += "</section>";
+        if (business.Text("suspension_reason").Length > 0) content += Notice(business.Text("suspension_reason"));
+        content += Table("Store orders", orders, ("order_id","Order"), ("order_date","Placed"), ("status","Stage"),
+                ("total_price","Products (EGP)"), ("delivered_at","Delivered")) +
+            Table("Stock overview", products, ("product_name","Product"), ("category","Category"),
+                ("final_price","Selling price (EGP)"), ("stock","Units left"), ("is_available","Enabled"));
         return html.Page(context, "Partner workspace", content);
+    }
+
+    private static async Task<IResult> Accept(HttpContext context, Database db)
+    {
+        var ct = context.RequestAborted;
+        var form = await context.Request.ReadFormAsync(ct);
+        if (!int.TryParse(form["suborder_id"], out int id) || id <= 0)
+            return Result("/partner", -1, "accepted");
+        int code = await db.ExecuteAsync("dbo.Accept_SubOrder", ct,
+            Int("@suborder_id", id), Int("@partner_id", UserId(context)));
+        return Result("/partner", code, "accepted");
     }
 
     private static async Task<IResult> Rider(HttpContext context, Html html, Database db)
@@ -102,10 +161,15 @@ public static class Workspaces
         if (profile is null) return Results.Redirect("/denied");
         var deliveries = await db.QueryAsync("SELECT * FROM dbo.My_Active_Deliveries(@id) ORDER BY assigned_at, delivery_id", ct, Int("@id", UserId(context)));
         bool available = profile.Flag("is_available");
-        var content = Heading("Rider", profile.Text("rider_name"), profile.Text("zone_name")) +
+        var today = (await db.QueryAsync("SELECT * FROM dbo.My_Earnings(@id, CAST(GETDATE() AS date), CAST(GETDATE() AS date))",
+            ct, Int("@id", UserId(context)))).Single();
+        var content = Dashboard("Rider", profile.Text("rider_name"), profile.Text("zone_name"),
+            html.Post(context, "/rider/availability", Hidden("available", available ? "0" : "1"), available ? "Go unavailable" : "Go available") +
+            Link("/rider/reports", "History and earnings")) +
+            "<div class='metric-grid'>" + Metric("Availability", available ? "Available" : "Offline") +
+            Metric("Active deliveries", deliveries.Count.ToString()) + Metric("Delivered today", today.Text("completed_deliveries")) +
+            Metric("Earned today", Flow.EGP(Flow.Number(today, "total_earnings"))) + "</div>" +
             Flash(context, new Dictionary<string, string> { ["availability"] = "Availability updated.", ["delivery"] = "Delivery status updated." }) +
-            $"<section class='panel'><h2>Availability</h2><p class='status'>{(available ? "Available for deliveries" : "Unavailable")}</p>" +
-            html.Post(context, "/rider/availability", Hidden("available", available ? "0" : "1"), available ? "Go unavailable" : "Go available") + "</section>" +
             "<section aria-labelledby='deliveries'><h2 id='deliveries'>Active deliveries</h2>";
         if (deliveries.Count == 0) content += "<p class='muted'>You have no active deliveries.</p>";
         else
@@ -154,29 +218,31 @@ public static class Workspaces
         int id = UserId(context);
         var profile = (await db.QueryAsync("SELECT * FROM dbo.h_CustomerProfile(@id)", ct, Int("@id", id))).SingleOrDefault();
         if (profile is null || profile.Text("account_status") != "Active") return Results.Redirect("/denied");
-        var addresses = await db.QueryAsync("SELECT * FROM dbo.h_MyAddresses(@id) ORDER BY is_active DESC, description", ct, Int("@id", id));
-        var zones = await db.QueryAsync("SELECT zone_id, zone_name FROM dbo.h_ZoneList ORDER BY zone_name", ct);
-        var orders = await db.QueryAsync("SELECT * FROM dbo.My_Order_History(@id) ORDER BY order_date DESC, order_id DESC", ct, Int("@id", id));
-        var addressList = new StringBuilder();
-        foreach (var address in addresses)
+        var orders = await db.QueryAsync("SELECT TOP 5 * FROM dbo.My_Order_History(@id) ORDER BY order_date DESC, order_id DESC",
+            ct, Int("@id", id));
+        var vouchers = await db.QueryAsync("SELECT * FROM dbo.h_MyVouchers(@id) ORDER BY expiry_date", ct, Int("@id", id));
+        var content = Dashboard("Customer", profile.Text("customer_name"), "Delivering to " +
+            (profile.Text("active_zone") is { Length: > 0 } zone ? zone : "your next address"),
+            Link("/shop", "Browse stores", "button") + Link("/shop/addresses", "Saved addresses") + Link("/shop/cards", "Saved cards")) +
+            "<div class='metric-grid'>" + Metric("Wallet balance", Flow.EGP(Flow.Number(profile,"wallet_balance"))) +
+            Metric("Active address", profile.Text("active_address") is { Length: > 0 } label ? label : "Add an address") +
+            Metric("Available vouchers", vouchers.Count.ToString()) + "</div><h2>Recent orders</h2><div class='order-list'>";
+        foreach (var order in orders)
         {
-            var addressId = Hidden("address_id", address.Text("address_id"));
-            addressList.Append($"<div class='record'><div><strong>{Encode(address.Text("description"))}</strong><p>{Encode(address.Text("zone_name"))}</p></div><div class='actions'>");
-            if (address.Flag("is_active")) addressList.Append("<span class='status'>Active</span>");
-            else addressList.Append(html.Post(context, "/customer/address", Hidden("action", "activate") + addressId, "Make active"));
-            addressList.Append(html.Post(context, "/customer/address", Hidden("action", "delete") + addressId, "Delete",
-                "Delete this address? This cannot be undone. If it is your active address, another saved address becomes active."));
-            addressList.Append("</div></div>");
+            int number = order.Number("order_id");
+            content += $"<article class='order-card'><strong>Order {number}</strong><span class='status'>{Encode(order.Text("status"))}</span>" +
+                $"{Flow.EGP(Flow.Number(order, "total_amount"))}{Link($"/shop/orders/{number}", "View order")}</article>";
         }
-        var content = Heading("Customer", profile.Text("customer_name"), "Your delivery address, wallet and orders.") +
-            Flash(context, new Dictionary<string, string> { ["added"] = "Address added and made active.", ["deleted"] = "Address deleted.", ["active"] = "Active address changed." }) +
-            "<div class='metric-grid'>" + Metric("Wallet balance", Format(profile.GetValueOrDefault("wallet_balance")) + " EGP") +
-            Metric("Active address", profile.Text("active_address") is { Length: > 0 } label ? label : "Add an address") + "</div>" +
-            $"<div class='actions'>{Link("/shop", "Browse businesses", "button")}{Link("/shop/addresses", "Edit saved addresses")}{Link("/shop/cards", "Saved cards")}</div>" +
-            "<section class='panel'><h2>Saved addresses</h2>" + (addresses.Count == 0 ? "<p>No addresses saved yet.</p>" : addressList.ToString()) +
-            html.Post(context, "/customer/address", Hidden("action", "add") + Input("New address", "description", 150) +
-                Select("Zone", "zone_id", zones.Select(z => (z.Text("zone_id"), z.Text("zone_name")))), "Add address") + "</section>" +
-            Table("My orders", orders, ("order_id", "Order"), ("order_date", "Placed at"), ("zone_name", "Zone"), ("status", "Status"), ("total_amount", "Total (EGP)"));
+        if (orders.Count == 0) content += "<p>Your first order will appear here.</p>";
+        content += "</div>" + Link("/shop/orders", "All orders", "text-link") + "<h2>Your vouchers</h2><div class='role-grid'>";
+        if (vouchers.Count == 0) content += "<p>No unused vouchers.</p>";
+        foreach (var voucher in vouchers)
+        {
+            var value = voucher.Flag("is_percentage") ? $"{Flow.Number(voucher,"amount"):0.##}%" : Flow.EGP(Flow.Number(voucher,"amount"));
+            content += $"<article class='ticket'><small>{Encode(voucher.Text("promo_code"))}</small><h3>{value} off</h3>" +
+                $"Use by {Encode(Format(voucher["expiry_date"]))}</article>";
+        }
+        content += "</div>";
         return html.Page(context, "Customer workspace", content);
     }
 
@@ -193,24 +259,24 @@ public static class Workspaces
         {
             var description = form["description"].ToString().Trim();
             if (description.Length is < 1 or > 150 || !int.TryParse(form["zone_id"], out int zone) || zone <= 0)
-                return Result("/customer", -1, "added");
+                return Result("/shop/addresses", -1, "added");
             code = await db.ExecuteAsync("dbo.Add_Customer_Address", ct, Int("@customer_id", user), Text("@description", description, 150), Int("@zone_id", zone));
-            return Result("/customer", code, "added");
+            return Result("/shop/addresses", code, "added");
         }
-        if (!int.TryParse(form["address_id"], out int address) || address <= 0) return Result("/customer", -1, action == "delete" ? "deleted" : "active");
+        if (!int.TryParse(form["address_id"], out int address) || address <= 0) return Result("/shop/addresses", -1, action == "delete" ? "deleted" : "active");
         if (action == "activate")
         {
             code = await db.ExecuteAsync("dbo.Change_Active_Address", ct, Int("@customer_id", user), Int("@new_address_id", address));
-            return Result("/customer", code, "active");
+            return Result("/shop/addresses", code, "active");
         }
         if (action == "delete")
         {
             code = await db.ExecuteAsync("dbo.Update_Delete_Customer_Address", ct, Int("@customer_id", user), Int("@address_id", address),
                 Text("@description", null, 150), new Microsoft.Data.SqlClient.SqlParameter("@zone_id", System.Data.SqlDbType.Int) { Value = DBNull.Value },
                 Text("@action", "Delete", 20));
-            return Result("/customer", code, "deleted");
+            return Result("/shop/addresses", code, "deleted");
         }
-        return Result("/customer", -1, "added");
+        return Result("/shop/addresses", -1, "added");
     }
 
     internal static string Metric(string label, string value) =>

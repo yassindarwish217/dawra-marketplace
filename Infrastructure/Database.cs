@@ -42,12 +42,17 @@ public sealed class Database(IConfiguration settings)
     public async Task<int> ExecuteAsync(string procedure, CancellationToken ct, params SqlParameter[] parameters)
     {
         await using var connection = await OpenAsync(ct);
-        await using var command = new SqlCommand(procedure, connection) { CommandType = CommandType.StoredProcedure };
+        // Procedures use zero for success. Disposal also rolls back on cancellation or failure.
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await using var command = new SqlCommand(procedure, connection, transaction) { CommandType = CommandType.StoredProcedure };
         command.Parameters.AddRange(parameters);
         var result = command.Parameters.Add("@return_value", SqlDbType.Int);
         result.Direction = ParameterDirection.ReturnValue;
         await command.ExecuteNonQueryAsync(ct);
-        return (int)result.Value;
+        int code = (int)result.Value;
+        if (code == 0) await transaction.CommitAsync(ct);
+        else await transaction.RollbackAsync(ct);
+        return code;
     }
 
     public static SqlParameter Text(string name, string? value, int size, bool fixedLength = false) =>

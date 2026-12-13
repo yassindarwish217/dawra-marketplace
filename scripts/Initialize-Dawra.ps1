@@ -24,22 +24,23 @@ $schema = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $SchemaPath).Provide
 $seed = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $SeedPath).ProviderPath)
 $view = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\database\product-categories.sql'))
 
-# Replace the course scripts' database setup with a new database chosen by the caller.
+# Replace the default database name with a new database chosen by the caller.
 $createDatabase = '(?im)^[ \t]*CREATE[ \t]+DATABASE[ \t]+[A-Za-z0-9_]+[ \t]*;?[ \t]*\r?$'
 $useDatabase = '(?im)^[ \t]*USE[ \t]+[A-Za-z0-9_]+[ \t]*;?[ \t]*\r?$'
 if ([regex]::Matches($schema, $createDatabase).Count -ne 1 -or
     [regex]::Matches($schema, $useDatabase).Count -ne 1 -or
     [regex]::Matches($seed, $useDatabase).Count -ne 1) {
-    throw 'Use the bundled Dawra SQL scripts or the original Databases I schema and seed files.'
+    throw 'Use the bundled Dawra SQL scripts or compatible schema and seed files.'
 }
 $schema = $schema -replace $createDatabase, '' -replace $useDatabase, ''
 $seed = $seed -replace $useDatabase, ''
 
 function Invoke-SqlBatches {
-    param($Connection, [string]$Sql)
+    param($Connection, [string]$Sql, $Transaction = $null)
 
     $command = $Connection.CreateCommand()
     try {
+        $command.Transaction = $Transaction
         $command.CommandTimeout = 120
         foreach ($batch in ($Sql -split '(?im)^[ \t]*GO[ \t]*\r?$')) {
             if ($batch.Trim()) {
@@ -65,14 +66,16 @@ try {
     Invoke-SqlBatches $connection "CREATE DATABASE [$Database];"
     $connection.ChangeDatabase($Database)
     Write-Host "Installing schema and sample data in $Database..."
-    Invoke-SqlBatches $connection $schema
-    Invoke-SqlBatches $connection $seed
-    Invoke-SqlBatches $connection $view
-    Invoke-SqlBatches $connection @'
+    $transaction = $connection.BeginTransaction()
+    Invoke-SqlBatches $connection $schema $transaction
+    Invoke-SqlBatches $connection $seed $transaction
+    Invoke-SqlBatches $connection $view $transaction
+    Invoke-SqlBatches $connection -Transaction $transaction -Sql @'
 IF NOT EXISTS (SELECT 1 FROM dbo.Users)
    OR NOT EXISTS (SELECT 1 FROM dbo.h_ProductCategories)
     THROW 50000, 'The demo database is missing users or an active product category.', 1;
 '@
+    $transaction.Commit()
     Write-Host "Done. Use $Database as the database name in Dawra's connection string."
 } finally {
     $connection.Dispose()

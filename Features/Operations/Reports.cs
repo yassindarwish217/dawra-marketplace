@@ -13,6 +13,20 @@ internal static class Reports
         app.MapGet("/admin/reports", Admin).RequireAuthorization(p => p.RequireRole("Admin"));
     }
 
+    private static string Chart(string title, List<Row> rows, string label, string key, bool currency)
+    {
+        if (rows.Count == 0) return Panel(title, "<p>No activity during these dates.</p>");
+        var maximum = Math.Max(1m, rows.Max(row => Number(row, key)));
+        return Panel(title, string.Concat(rows.Select(row =>
+        {
+            decimal value = Number(row, key);
+            int percent = (int)Math.Round(value * 100 / maximum);
+            var caption = currency ? EGP(value) : value.ToString("0");
+            return $"<div class='bar'><span>{Encode(row.Text(label))}</span>" +
+                $"<meter aria-label='{Encode(row.Text(label))}' value='{percent}' max='100'></meter><strong>{caption}</strong></div>";
+        })));
+    }
+
     private sealed record Period(DateOnly From, DateOnly To, DateOnly Day)
     {
         public static Period? Read(HttpContext c)
@@ -51,6 +65,10 @@ internal static class Reports
             ct, Int("@id", id), Date("@from", period.From), Date("@to", period.To));
         var ratings = await db.QueryAsync("SELECT * FROM dbo.BusinessFeedbackOverview(@id)", ct, Int("@id", id));
         return html.Page(c, "Business performance", Heading("Partner", "Business performance", business.Text("business_name")) + period.Filter() +
+            "<div class='metric-grid'>" +
+            Workspaces.Metric("Units sold", sales.Sum(r => r.Number("units_sold")).ToString()) +
+            Workspaces.Metric("Gross product sales", EGP(sales.Sum(r => Number(r, "revenue_per_product")))) + "</div>" +
+            Chart("Product revenue · excluding cancellations", sales, "product_name", "revenue_per_product", true) +
             Table("Product sales", sales, ("product_name", "Product"), ("units_sold", "Units sold"), ("revenue_per_product", "Revenue (EGP)")) +
             Ratings("Customer feedback · all time", ratings, "number_of_feedbacks"));
     }
@@ -65,8 +83,16 @@ internal static class Reports
         var ratings = await db.QueryAsync("SELECT * FROM dbo.My_Rating_Summary(@id)", ct, Int("@id", id));
         var history = await db.QueryAsync("SELECT * FROM dbo.My_Delivery_History(@id, @from, @to) ORDER BY assigned_at DESC",
             ct, Int("@id", id), Date("@from", period.From), Date("@to", period.To));
+        var daily = await db.QueryAsync("""
+            SELECT CONVERT(char(10), d.delivered_at, 23) AS day_label,
+                   CAST(SUM(s.delivery_fee)*0.80 AS decimal(12,2)) AS earnings
+            FROM dbo.Delivery d JOIN dbo.SubOrder s ON s.suborder_id = d.suborder_id
+            WHERE d.rider_id=@id AND s.status='Delivered' AND CAST(d.delivered_at AS date) BETWEEN @from AND @to
+            GROUP BY CONVERT(char(10), d.delivered_at, 23) ORDER BY day_label
+            """, ct, Int("@id", id), Date("@from", period.From), Date("@to", period.To));
         var times = history.Where(r => r.GetValueOrDefault("tracking_time") is not null).Select(r => r.Number("tracking_time")).ToList();
         return html.Page(c, "My performance", Heading("Rider", "My performance", "Earnings, completed deliveries and customer ratings") + period.Filter() +
+            Chart("Daily earnings", daily, "day_label", "earnings", true) +
             (times.Count > 0 ? Workspaces.Metric("Average tracked minutes", times.Average().ToString("0.0")) : "") +
             Table("Delivery earnings", earnings, ("completed_deliveries", "Completed"), ("total_delivery_fees", "Delivery fees (EGP)"),
                 ("total_earnings", "Your earnings (EGP)")) + Ratings("Customer ratings · all time", ratings, "ratings_count") +
@@ -92,6 +118,7 @@ internal static class Reports
         var products = await db.QueryAsync("SELECT * FROM dbo.TopSellingProducts ORDER BY units_sold DESC, product_id", ct);
         var ratings = await db.QueryAsync("SELECT * FROM dbo.BusinessRatingsSummary ORDER BY CASE WHEN avg_rating IS NULL THEN 1 ELSE 0 END, avg_rating DESC, business_name", ct);
         return html.Page(c, "Platform reports", Heading("Admin", "Platform reports", "Compare zones, revenue, rider performance and the marketplace catalog.") + period.Filter(true) +
+            Chart("Orders by zone", zones, "zone_name", "number_of_orders", false) +
             Table("Zone comparison · order metrics for selected period", zones, ("zone_name", "Zone"), ("business_count", "Active businesses"),
                 ("number_of_orders", "Orders"), ("avg_order_total", "Average order (EGP)"), ("platform_commission", "Commission (EGP)"),
                 ("delivery_count", "Deliveries (all time)"), ("avg_tracking_time", "Avg. minutes (all time)")) +

@@ -1,8 +1,8 @@
-name: Build
+name: Build and test
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'dev/**']
   pull_request:
     branches: [main]
 
@@ -10,11 +10,23 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet build Marketplace.csproj --configuration Release
+      - name: Build application
+        run: dotnet build Marketplace.csproj -c Release
+      - name: Create isolated SQL Server LocalDB database
+        shell: powershell
+        run: |
+          SqlLocalDB.exe create DawraCI -s
+          if ($LASTEXITCODE -ne 0) { throw 'LocalDB failed to start.' }
+          .\scripts\Initialize-Dawra.ps1 -Server '(localdb)\DawraCI' -Database DawraQA_CI
+      - name: Run unit and SQL integration tests
+        env:
+          DawraTestConnection: 'Server=(localdb)\DawraCI;Database=DawraQA_CI;Integrated Security=True;TrustServerCertificate=True'
+        run: dotnet test tests/Dawra.Tests.csproj -c Release --logger "console;verbosity=normal"
