@@ -30,7 +30,7 @@ public static class Workspaces
     {
         var key = context.Request.Query["result"].ToString();
         if (messages.TryGetValue(key, out var message)) return Notice(message, true);
-        return int.TryParse(key, out var code) && code is >= -9 and < 0 ? Notice(Messages.For(context.Request.Query["about"].ToString(), code)) : "";
+        return int.TryParse(key, out var code) && code < 0 ? Notice(Messages.For(context.Request.Query["about"].ToString(), code)) : "";
     }
 
     private static IResult Result(string route, int code, string success) => Flow.Done(route, code, success);
@@ -60,7 +60,7 @@ public static class Workspaces
             FROM dbo.SubOrder s JOIN dbo.Orders o ON o.order_id=s.order_id
             JOIN dbo.Business b ON b.business_id=s.business_id
             JOIN dbo.Zone z ON z.zone_id=b.zone_id
-            WHERE s.status IN ('Placed','Assigned','Picked Up') AND dbo.h_AdminCanManageBusiness(@id,b.business_id)=1
+            WHERE s.status IN ('Placed','Accepted','Assigned','Picked Up') AND dbo.h_AdminCanManageBusiness(@id,b.business_id)=1
             ORDER BY o.order_date, s.suborder_id
             """, ct, Int("@id", UserId(context)));
         var content = Dashboard(profile.Text("role"), "Operations",
@@ -120,10 +120,11 @@ public static class Workspaces
             Link("/partner/manage#inventory", "Manage inventory", "button") + Link("/partner/reports", "Sales reports")) +
             "<div class='metric-grid'>" +
             Metric("Awaiting acceptance", incoming.Select(r => r.Number("suborder_id")).Distinct().Count().ToString()) +
+            Metric("Waiting for a rider", orders.Count(o => o.Text("status") == "Accepted").ToString()) +
             Metric("In delivery", orders.Count(o => o.Text("status") is "Assigned" or "Picked Up").ToString()) +
             Metric("Delivered sales · all time", Flow.EGP(orders.Where(o => o.Text("status") == "Delivered").Sum(o => Flow.Number(o, "total_price")))) +
             Metric("Products at 5 units or less", products.Count(p => p.Number("stock") <= 5).ToString()) + "</div>";
-        content += Flow.Message(context, ("accepted", "Order accepted and rider assigned.")) +
+        content += Flow.Message(context, ("accepted", "Order accepted. A rider picks it up as soon as one is free.")) +
             "<section><h2>Incoming orders</h2>";
         if (incoming.Count == 0) content += "<p>No orders waiting for acceptance.</p>";
         foreach (var group in incoming.GroupBy(row => row.Number("suborder_id")))

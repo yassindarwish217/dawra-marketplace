@@ -175,7 +175,7 @@ public static partial class Shop
         var cards = await MyCards(ctx, db);
         var vouchers = await db.QueryAsync("SELECT * FROM dbo.h_MyVouchers(@id) ORDER BY expiry_date, promo_code", ct, Int("@id", UserId(ctx)));
         content += Panel("Payment", html.Post(ctx, "/shop/checkout/review", Pick("Payment method", "method", "Cash", "Card", "Wallet") +
-            Optional("Saved card", "card", cards.Select(c => (c.Text("card_id"), "•••• " + c.Text("last_four_digits") + " · " + c.Text("card_holder_name"))), "No card") +
+            Optional("Saved card", "card", cards.Select(c => (c.Text("card_id"), c.Text("brand") + " •••• " + c.Text("last_four_digits") + " · " + c.Text("card_holder_name"))), "No card") +
             Optional("Voucher", "voucher", vouchers.Select(v => (v.Text("voucher_id"), v.Text("promo_code") + " · " +
                 (v.Flag("is_percentage") ? $"{Number(v, "amount"):0.##}%" : EGP(Number(v, "amount"))) + " off")), "No voucher"), "Review order") +
             Link("/shop/cards", "Manage saved cards", "text-link")) + "</div></div>";
@@ -216,8 +216,8 @@ public static partial class Shop
         var fields = Input("Cardholder name", "holder", 100) +
             Input("16-digit card number", "number", 16, "password", extra: "inputmode='numeric' pattern='[0-9]{16}' autocomplete='off'") +
             Input("Expiration date", "expires", type: "date", extra: $"min='{DateTime.Today:yyyy-MM-dd}'");
-        return html.Page(ctx, "Saved cards", Heading("Customer", "Saved cards", "Only the last four digits of saved cards are displayed.") +
-            Message(ctx, ("saved", "Card saved.")) + Table("My cards", saved, ("card_holder_name", "Cardholder"), ("last_four_digits", "Last four digits"),
+        return html.Page(ctx, "Saved cards", Heading("Customer", "Saved cards", "Dawra keeps only the brand and last four digits of a card, never the full number.") +
+            Message(ctx, ("saved", "Card saved.")) + Table("My cards", saved, ("card_holder_name", "Cardholder"), ("brand", "Brand"), ("last_four_digits", "Last four digits"),
                 ("expiration_date", "Expires")) + Panel("Add a card", html.Post(ctx, "/shop/cards", fields, "Save card")));
     }
 

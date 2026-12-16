@@ -44,7 +44,6 @@ internal static class Messages
         [("availability", -1)] = "Your availability could not be changed. Refresh the page and try again.",
         [("accepted", -1)] = "Choose a valid order.",
         [("accepted", -4)] = "This order is no longer awaiting your acceptance.",
-        [("accepted", -8)] = "No rider is available. Try accepting again in a few minutes.",
         [("delivery", -1)] = "This delivery no longer exists. Refresh the page.",
         [("delivery", -3)] = "This delivery is not assigned to you.",
         [("delivery", -4)] = "This delivery already moved to another step. Refresh the page to see where it is now.",
@@ -95,7 +94,7 @@ internal static class Messages
         [("checkout", -4)] = "Something in your cart changed: a product or business is unavailable, a business is closed now, the voucher was used, or your active address changed. Review the cart and try again.",
         [("checkout", -5)] = "A business in your cart does not deliver to your active address. Remove its products or change your active address.",
         [("checkout", -7)] = "The payment cannot be made. Choose a saved card that has not expired, pay Cash, or make sure your wallet balance covers the total.",
-        [("checkout", -8)] = "No rider is available in your zone right now. Try again in a few minutes.",
+        [("checkout", -10)] = "Your cart changed after you reviewed it. Check the new total and place the order again.",
         [("checkout", -11)] = "The order exceeds the payment limit. Reduce the quantity or split the order.",
         [("checkout", -9)] = "Your cart is empty. Add products before checking out.",
 

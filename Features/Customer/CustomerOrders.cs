@@ -81,6 +81,7 @@ internal static class CustomerOrders
             string status = part.Text("status");
             string body = Tracker(status, order.GetValueOrDefault("order_date"), part.GetValueOrDefault("assigned_at"), part.GetValueOrDefault("picked_up_at"), part.GetValueOrDefault("delivered_at")) +
                 (status == "Placed" ? "<p class='status'>Awaiting store acceptance</p>" :
+                 status == "Accepted" ? "<p class='status'>The store is preparing your order. Finding a rider</p>" :
                     $"<p class='status'>{Encode(status)}</p><p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>") +
                 $"<p>Products {EGP(Number(part, "total_price"))} · Delivery {EGP(Number(part, "delivery_fee"))}</p>";
             body += Estimate(status, order, part, zoneMinutes, now);
@@ -115,7 +116,7 @@ internal static class CustomerOrders
     // A zone average far above the promise (for example one very late delivery) is ignored so one outlier cannot push the estimate days ahead.
     private static string Estimate(string status, Row order, Row part, double zoneMinutes, DateTime now)
     {
-        if (status is not ("Placed" or "Assigned" or "Picked Up")) return "";
+        if (status is not ("Placed" or "Accepted" or "Assigned" or "Picked Up")) return "";
         int promise = Math.Max(1, part.Number("expected_delivery_time"));
         bool zoneUsable = zoneMinutes > 0 && zoneMinutes <= promise * 3;
         DateTime arrival;

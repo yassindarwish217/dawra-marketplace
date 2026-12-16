@@ -53,8 +53,7 @@ public sealed partial class DatabaseSetup(IConfiguration settings, IHostEnvironm
             await ExecuteAsync(db, null, "INSERT INTO dbo.SchemaVersions (script) VALUES ('000-baseline')", ct);
 
         var migrations = Path.Combine(Folder, "migrations");
-        if (!Directory.Exists(migrations)) return;
-        foreach (var file in Directory.GetFiles(migrations, "*.sql").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.Exists(migrations) ? Directory.GetFiles(migrations, "*.sql").Order(StringComparer.Ordinal).ToArray() : Array.Empty<string>())
         {
             var script = Path.GetFileNameWithoutExtension(file);
             if (await IsAppliedAsync(db, script, ct)) continue;
@@ -63,6 +62,20 @@ public sealed partial class DatabaseSetup(IConfiguration settings, IHostEnvironm
             await ExecuteBatchesAsync(db, transaction, await File.ReadAllTextAsync(file, ct), ct);
             await using var record = new SqlCommand("INSERT INTO dbo.SchemaVersions (script) VALUES (@script)", db, transaction);
             record.Parameters.AddWithValue("@script", script);
+            await record.ExecuteNonQueryAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        // Procedures, functions, views and triggers are re-applied whenever objects.sql changes.
+        var objects = await ReadAsync("objects.sql", ct);
+        var version = "objects-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(objects)))[..16];
+        if (!await IsAppliedAsync(db, version, ct))
+        {
+            logger.LogInformation("Applying database objects {Version}", version);
+            await using var transaction = (SqlTransaction)await db.BeginTransactionAsync(ct);
+            await ExecuteBatchesAsync(db, transaction, objects, ct);
+            await using var record = new SqlCommand("DELETE FROM dbo.SchemaVersions WHERE script LIKE 'objects-%'; INSERT INTO dbo.SchemaVersions (script) VALUES (@script)", db, transaction);
+            record.Parameters.AddWithValue("@script", version);
             await record.ExecuteNonQueryAsync(ct);
             await transaction.CommitAsync(ct);
         }

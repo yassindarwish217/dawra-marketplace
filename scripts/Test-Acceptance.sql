@@ -12,15 +12,18 @@ BEGIN TRY
     IF @code <> -4 OR EXISTS (SELECT 1 FROM dbo.Delivery WHERE suborder_id = @part)
         THROW 51000, 'Another partner could accept the order.', 1;
 
+    -- With every rider offline the store can still accept; the part waits for a rider.
     UPDATE dbo.Rider SET is_available = 0 WHERE zone_id = 1;
     EXEC @code = dbo.Accept_SubOrder @part, 4;
-    IF @code <> -8 OR NOT EXISTS (SELECT 1 FROM dbo.SubOrder WHERE suborder_id = @part AND status = 'Placed')
-        THROW 51001, 'Failed dispatch did not leave the order pending.', 1;
+    IF @code <> 0 OR NOT EXISTS (SELECT 1 FROM dbo.SubOrder WHERE suborder_id = @part AND status = 'Accepted')
+       OR EXISTS (SELECT 1 FROM dbo.Delivery WHERE suborder_id = @part)
+        THROW 51001, 'Acceptance without a free rider did not wait for one.', 1;
 
-    UPDATE dbo.Rider SET is_available = 1 WHERE rider_id = 12;
-    EXEC @code = dbo.Accept_SubOrder @part, 4;
-    IF @code <> 0 OR NOT EXISTS (SELECT 1 FROM dbo.Delivery WHERE suborder_id = @part AND rider_id = 12)
-        THROW 51002, 'Could not retry acceptance.', 1;
+    -- A rider going online picks up the waiting part.
+    EXEC @code = dbo.Set_Rider_Availability 12, 1;
+    IF @code <> 0 OR NOT EXISTS (SELECT 1 FROM dbo.Delivery d JOIN dbo.SubOrder s ON s.suborder_id = d.suborder_id
+                                 WHERE d.suborder_id = @part AND d.rider_id = 12 AND s.status = 'Assigned')
+        THROW 51002, 'A rider going online was not dispatched.', 1;
 
     EXEC @code = dbo.Accept_SubOrder @part, 4;
     IF @code <> -4 OR (SELECT COUNT(*) FROM dbo.Delivery WHERE suborder_id = @part) <> 1

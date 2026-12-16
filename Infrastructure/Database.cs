@@ -56,7 +56,7 @@ public sealed class Database(IConfiguration settings)
     }
 
     public static SqlParameter Text(string name, string? value, int size, bool fixedLength = false) =>
-        new(name, fixedLength ? SqlDbType.Char : SqlDbType.VarChar, size) { Value = string.IsNullOrEmpty(value) ? DBNull.Value : value };
+        new(name, fixedLength ? SqlDbType.Char : SqlDbType.NVarChar, size) { Value = string.IsNullOrEmpty(value) ? DBNull.Value : value };
     public static SqlParameter Int(string name, int value) => new(name, SqlDbType.Int) { Value = value };
     public static SqlParameter Date(string name, DateOnly? value) => new(name, SqlDbType.Date) { Value = (object?)value ?? DBNull.Value };
     public static SqlParameter Flag(string name, bool value) => new(name, SqlDbType.Bit) { Value = value };
