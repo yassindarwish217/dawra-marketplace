@@ -1169,7 +1169,6 @@ END;
 GO
 
 -- Give waiting order parts to free riders, oldest first. @zone_id NULL means every zone.
--- Returns how many parts were assigned.
 CREATE OR ALTER PROCEDURE Dispatch_Waiting @zone_id INT = NULL
 AS
 BEGIN
@@ -1188,7 +1187,7 @@ BEGIN
     END;
     CLOSE waiting;
     DEALLOCATE waiting;
-    RETURN @assigned;
+    RETURN 0;
 END;
 GO
 
@@ -2110,4 +2109,78 @@ SELECT DISTINCT p.category
 FROM Product p
 JOIN Business b ON b.business_id = p.business_id
 WHERE p.is_available = 1 AND p.stock > 0 AND b.status = 'Active';
+GO
+
+-- Order_Events: record every order part status change for timelines and live updates.
+CREATE OR ALTER TRIGGER Order_Events ON dbo.SubOrder AFTER INSERT, UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.OrderEvent (order_id, suborder_id, status)
+    SELECT i.order_id, i.suborder_id, i.status
+    FROM inserted i LEFT JOIN deleted d ON d.suborder_id = i.suborder_id
+    WHERE d.suborder_id IS NULL OR d.status <> i.status;
+END;
+GO
+
+-- Auto_Cancel_Stale: cancel and refund order parts no store accepted within @minutes.
+CREATE OR ALTER PROCEDURE Auto_Cancel_Stale @minutes INT
+AS
+BEGIN
+    DECLARE @part INT;
+    IF @minutes IS NULL OR @minutes < 1 RETURN -1;
+    DECLARE stale CURSOR LOCAL FAST_FORWARD FOR
+        SELECT s.suborder_id FROM SubOrder s JOIN Orders o ON o.order_id = s.order_id
+        WHERE s.status = 'Placed' AND o.order_date < DATEADD(MINUTE, -@minutes, GETDATE());
+    OPEN stale;
+    FETCH NEXT FROM stale INTO @part;
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        EXEC h_CancelSubOrder @part;
+        FETCH NEXT FROM stale INTO @part;
+    END;
+    CLOSE stale;
+    DEALLOCATE stale;
+    RETURN 0;
+END;
+GO
+
+-- Change_Password: store a new hash and sign the user out everywhere else.
+CREATE OR ALTER PROCEDURE Change_Password @user_id INT, @password_hash NVARCHAR(256)
+AS
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM Users WHERE user_id = @user_id) RETURN -3;
+    IF ISNULL(LEN(@password_hash), 0) < 80 RETURN -1;
+    UPDATE Users SET password_hash = @password_hash, session_key = NEWID() WHERE user_id = @user_id;
+    RETURN 0;
+END;
+GO
+
+-- h_LiveStamp: the newest order event a user can see. Pages refresh when it changes.
+CREATE OR ALTER FUNCTION h_LiveStamp (@user_id INT)
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT ISNULL(MAX(e.event_id), 0) AS stamp
+    FROM OrderEvent e
+    WHERE EXISTS (SELECT 1 FROM Admin WHERE admin_id = @user_id)
+       OR EXISTS (SELECT 1 FROM Orders o JOIN Cart c ON c.cart_id = o.cart_id WHERE o.order_id = e.order_id AND c.customer_id = @user_id)
+       OR EXISTS (SELECT 1 FROM SubOrder s JOIN Business b ON b.business_id = s.business_id WHERE s.suborder_id = e.suborder_id AND b.partner_id = @user_id)
+       OR EXISTS (SELECT 1 FROM Delivery d WHERE d.suborder_id = e.suborder_id AND d.rider_id = @user_id)
+       OR EXISTS (SELECT 1 FROM Rider r JOIN Orders o ON o.zone_id = r.zone_id WHERE r.rider_id = @user_id AND o.order_id = e.order_id)
+);
+GO
+
+-- h_OrderTimeline: the events of one order, oldest first.
+CREATE OR ALTER FUNCTION h_OrderTimeline (@order_id INT)
+RETURNS TABLE
+AS
+RETURN
+(
+    SELECT e.event_id, e.suborder_id, b.name AS business_name, e.status, e.happened_at
+    FROM OrderEvent e
+    LEFT JOIN SubOrder s ON s.suborder_id = e.suborder_id
+    LEFT JOIN Business b ON b.business_id = s.business_id
+    WHERE e.order_id = @order_id
+);
 GO

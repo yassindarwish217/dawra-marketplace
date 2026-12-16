@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Marketplace;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Data.SqlClient;
@@ -14,6 +15,11 @@ builder.Services.AddScoped<IPasswordHasher<string>, PasswordHasher<string>>();
 builder.Services.AddScoped<AccountAccess>();
 builder.Services.AddScoped<SessionEvents>();
 builder.Services.AddAntiforgery();
+// Keep sign-in and form keys across restarts when a folder is configured (Docker mounts a volume there).
+if (builder.Configuration["DataProtection:Path"] is { Length: > 0 } keys)
+    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keys)).SetApplicationName("Dawra");
+builder.Services.AddHostedService<OrderWorker>();
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealth>("database");
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
     options.EventsType = typeof(SessionEvents);
@@ -29,10 +35,14 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;
     options.OnRejected = async (context, ct) =>
-        await context.HttpContext.Response.WriteAsync("Too many account attempts. Wait a minute and try again.", ct);
+        await context.HttpContext.Response.WriteAsync("Too many attempts. Wait a minute and try again.", ct);
     options.AddPolicy("account", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
         { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));
+    // Checkout, reviews and other order actions: per signed-in user.
+    options.AddPolicy("orders", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+        { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
@@ -120,4 +130,7 @@ Shop.Map(app);
 PartnerManagement.Map(app);
 Reports.Map(app);
 AdminManagement.Map(app);
+Platform.Map(app);
 app.Run();
+
+public partial class Program;

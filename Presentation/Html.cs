@@ -26,7 +26,7 @@ public sealed class Html(IAntiforgery antiforgery)
     public IResult Page(HttpContext context, string title, string content, int status = 200)
     {
         var navigation = context.User.Identity?.IsAuthenticated == true
-            ? NavLink(context, "/home", context.User.IsInRole("Customer") ? "Account" : "Dashboard") + Flow.Navigation(context) + Post(context, "/logout", "", "Log out")
+            ? NavLink(context, "/home", context.User.IsInRole("Customer") ? "Account" : "Dashboard") + Flow.Navigation(context) + NavLink(context, "/account/password", "Password") + Post(context, "/logout", "", "Log out")
             : "<a href='/#roles'>For businesses &amp; riders</a><a class='nav-signin' href='/login/customer'>Log in</a>";
         return Results.Content($$"""
         <!doctype html>
@@ -40,7 +40,7 @@ public sealed class Html(IAntiforgery antiforgery)
           <link rel='stylesheet' href='/storefront.css'>
           <script src='/assets/app.js' defer></script>
         </head>
-        <body data-page='{{Encode(context.Request.Path.Value)}}' data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'>
+        <body data-page='{{Encode(context.Request.Path.Value)}}' data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'{{(IsLive(context, status) ? " data-live='/live'" : "")}}>
           <a class='skip' href='#content'>Skip to content</a>
           <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='Dawra home'><span class='brand-mark' aria-hidden='true'>d</span>dawra</a>
           <nav aria-label='Main navigation'>{{navigation}}</nav></div></header>
@@ -50,6 +50,12 @@ public sealed class Html(IAntiforgery antiforgery)
         </html>
         """, "text/html; charset=utf-8", statusCode: status);
     }
+
+    // Pages that show orders refresh themselves when an order they show changes.
+    private static bool IsLive(HttpContext context, int status) =>
+        status == 200 && context.User.Identity?.IsAuthenticated == true &&
+        (context.Request.Path.Value?.TrimEnd('/') is "/partner" or "/rider" or "/admin" or "/customer" ||
+         context.Request.Path.StartsWithSegments("/shop/orders"));
 
     public static string NavLink(HttpContext context, string url, string label)
     {

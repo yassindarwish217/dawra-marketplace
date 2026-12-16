@@ -11,7 +11,7 @@ internal static class CustomerOrders
     {
         routes.MapGet("/orders", History);
         routes.MapGet("/orders/{id:int}", Detail);
-        routes.MapPost("/orders/{id:int}", Act);
+        routes.MapPost("/orders/{id:int}", Act).RequireRateLimiting("orders");
         routes.MapGet("/addresses", Addresses);
         routes.MapPost("/addresses", EditAddress);
     }

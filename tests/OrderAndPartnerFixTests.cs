@@ -91,6 +91,29 @@ public class SqlCartAndRefundTests
     }
 
     [SqlFact]
+    public async Task OrdersNoStoreAcceptsAreCancelledAndRefunded()
+    {
+        var (_, cart) = await CustomerWithCart();
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Checkout_Cart", Ct, Int("@cart_id", cart), Flow.Id("@voucher_id", null),
+            Text("@payment_method", "Cash", 20), Flow.Id("@card_id", null)));
+        var result = (await db.QueryAsync("""
+            SET XACT_ABORT ON;
+            BEGIN TRAN;
+            DECLARE @part INT = (SELECT s.suborder_id FROM dbo.SubOrder s JOIN dbo.Orders o ON o.order_id = s.order_id WHERE o.cart_id = @cart);
+            DECLARE @order INT = (SELECT order_id FROM dbo.SubOrder WHERE suborder_id = @part);
+            DECLARE @refunded DECIMAL(10,2) = (SELECT refunded_amount FROM dbo.Payment WHERE order_id = @order);
+            UPDATE dbo.Orders SET order_date = DATEADD(MINUTE, -45, GETDATE()) WHERE order_id = @order;
+            EXEC dbo.Auto_Cancel_Stale 20;
+            SELECT @part AS part,
+                   (SELECT status FROM dbo.SubOrder WHERE suborder_id = @part) AS status,
+                   (SELECT refunded_amount FROM dbo.Payment WHERE order_id = @order) - @refunded AS refunded;
+            ROLLBACK;
+            """, Ct, Int("@cart", cart))).Single();
+        Assert.Equal("Cancelled", result.Text("status"));
+        Assert.True(Convert.ToDecimal(result["refunded"]) > 0);
+    }
+
+    [SqlFact]
     public async Task PartnersCanRemovePhonesAndClearTheirWebsite()
     {
         var business = (await db.QueryAsync("SELECT TOP 1 business_id, link_website FROM dbo.Business WHERE partner_id = 4", Ct)).Single();
@@ -123,5 +146,40 @@ public class SqlCartAndRefundTests
             await db.QueryAsync("UPDATE dbo.Business SET link_website = @w WHERE business_id = @b; SELECT 1 AS done", Ct,
                 Text("@w", business.Text("link_website"), 255), Int("@b", id));
         }
+    }
+}
+
+public class SqlBackendTests
+{
+    private static readonly CancellationToken Ct = CancellationToken.None;
+    private readonly Database db = new(new ConfigurationBuilder().AddInMemoryCollection(
+        new Dictionary<string, string?> { ["ConnectionStrings:Marketplace"] = SqlDatabase.Connection }).Build());
+
+    [SqlFact]
+    public async Task AdminActionsAreAudited()
+    {
+        long before = Convert.ToInt64((await db.QueryAsync("SELECT ISNULL(MAX(audit_id), 0) AS id FROM dbo.AdminAudit", Ct)).Single()["id"]);
+        var name = "QA zone " + Guid.NewGuid().ToString("N")[..8];
+        int code = await db.ExecuteAsync("dbo.Create_Zone", Ct, Text("@zone_name", name, 50), Flow.Money("@delivery_fee", 25m), Int("@super_admin_id", 1));
+        var rows = await db.QueryAsync("SELECT action, details FROM dbo.AdminAudit WHERE audit_id > @b", Ct,
+            new SqlParameter("@b", System.Data.SqlDbType.BigInt) { Value = before });
+        Assert.Equal(0, code);
+        Assert.Contains(rows, r => r.Text("action") == "Create_Zone" && r.Text("details").Contains(name));
+    }
+
+    [SqlFact]
+    public async Task OrderChangesAreRecordedAsEvents()
+    {
+        var part = (await db.QueryAsync("SELECT TOP 1 suborder_id, order_id, status FROM dbo.SubOrder ORDER BY suborder_id", Ct)).Single();
+        long before = Convert.ToInt64((await db.QueryAsync("SELECT ISNULL(MAX(event_id), 0) AS id FROM dbo.OrderEvent", Ct)).Single()["id"]);
+        var counted = await db.QueryAsync("""
+            BEGIN TRAN;
+            UPDATE dbo.SubOrder SET status = 'Cancelled' WHERE suborder_id = @p AND status <> 'Cancelled';
+            SELECT COUNT(*) AS n FROM dbo.OrderEvent WHERE event_id > @b AND suborder_id = @p AND status = 'Cancelled';
+            ROLLBACK;
+            """, Ct, Int("@p", part.Number("suborder_id")), new SqlParameter("@b", System.Data.SqlDbType.BigInt) { Value = before });
+        if (part.Text("status") != "Cancelled") Assert.Equal(1, counted.Single().Number("n"));
+        var timeline = await db.QueryAsync("SELECT * FROM dbo.h_OrderTimeline(@o)", Ct, Int("@o", part.Number("order_id")));
+        Assert.Contains(timeline, e => e.Text("status") == "Placed");
     }
 }

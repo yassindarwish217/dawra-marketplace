@@ -32,9 +32,13 @@ services:
       TZ: Africa/Cairo
       ConnectionStrings__Marketplace: "Server=sql,1433;Database=${DAWRA_DATABASE:-DawraDemo};User Id=sa;Password=${DAWRA_SQL_PASSWORD};TrustServerCertificate=True"
       Database__SeedDemoData: "true"
+      DataProtection__Path: /keys
+    volumes:
+      - app-keys:/keys
     ports:
       - "127.0.0.1:${DAWRA_APP_PORT:-5089}:8080"
     restart: unless-stopped
 
 volumes:
   sql-data:
+  app-keys:

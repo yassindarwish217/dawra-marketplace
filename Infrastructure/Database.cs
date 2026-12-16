@@ -71,6 +71,10 @@ public sealed class Database(IConfiguration settings)
         {
             await command.ExecuteNonQueryAsync(ct);
             int code = (int)result.Value;
+            // The acting admin is @super_admin_id when present (then @admin_id is the admin being changed).
+            if (code == 0 && (parameters.FirstOrDefault(p => p.ParameterName == "@super_admin_id")
+                    ?? parameters.FirstOrDefault(p => p.ParameterName == "@admin_id")) is { Value: int admin })
+                await AuditAsync(connection, transaction, admin, procedure, parameters, ct);
             if (code == 0) await transaction.CommitAsync(ct);
             else await transaction.RollbackAsync(ct);
             return code;
@@ -80,6 +84,19 @@ public sealed class Database(IConfiguration settings)
             // Free the parameters so a retry can attach them to a new command.
             command.Parameters.Clear();
         }
+    }
+
+    // Every successful admin action is written to dbo.AdminAudit in the same transaction.
+    private static async Task AuditAsync(SqlConnection connection, SqlTransaction transaction, int admin, string procedure,
+        SqlParameter[] parameters, CancellationToken ct)
+    {
+        var details = string.Join(", ", parameters.Where(p => p.ParameterName is not ("@super_admin_id" or "@return_value"))
+            .Select(p => $"{p.ParameterName.TrimStart('@')}={(p.Value is DBNull ? "" : Convert.ToString(p.Value, System.Globalization.CultureInfo.InvariantCulture))}"));
+        await using var audit = new SqlCommand("INSERT INTO dbo.AdminAudit (admin_id, action, details) VALUES (@a, @p, @d)", connection, transaction);
+        audit.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = admin });
+        audit.Parameters.Add(new SqlParameter("@p", SqlDbType.NVarChar, 100) { Value = procedure.Replace("dbo.", "") });
+        audit.Parameters.Add(new SqlParameter("@d", SqlDbType.NVarChar, 1000) { Value = details.Length > 1000 ? details[..1000] : details });
+        await audit.ExecuteNonQueryAsync(ct);
     }
 
     public static SqlParameter Text(string name, string? value, int size, bool fixedLength = false) =>

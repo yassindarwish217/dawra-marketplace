@@ -3,6 +3,32 @@ namespace Marketplace;
 public static class Assets
 {
     public const string Script = """
+        // Live updates: pages that show orders reload when one of those orders changes,
+        // unless the person is typing; then a banner offers the refresh instead.
+        (() => {
+          const source = document.body.dataset.live;
+          if (!source || !window.EventSource) return;
+          let seen = null;
+          const events = new EventSource(source);
+          events.onmessage = (message) => {
+            if (seen === null) { seen = message.data; return; }
+            if (message.data === seen) return;
+            seen = message.data;
+            const busy = document.activeElement && document.activeElement.matches('input, textarea, select');
+            if (!busy) { location.reload(); return; }
+            if (document.querySelector('.live-banner')) return;
+            const banner = document.createElement('div');
+            banner.className = 'live-banner';
+            banner.setAttribute('role', 'status');
+            banner.innerHTML = '<span>Orders changed.</span>';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Refresh';
+            button.addEventListener('click', () => location.reload());
+            banner.append(button);
+            document.body.append(banner);
+          };
+        })();
         document.addEventListener('submit', (event) => {
           const message = event.target.dataset.confirm;
           if (message && !window.confirm(message)) event.preventDefault();
@@ -22,6 +48,14 @@ public static class Assets
         """;
 
     public const string Style = """
+        .qty { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 8px; }
+        .qty form { margin: 0; }
+        .qty button { min-width: 36px; min-height: 36px; padding: 0; }
+        .qty output { min-width: 2ch; text-align: center; font-weight: 700; }
+        .phone-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+        .phone-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+        .live-banner { position: fixed; inset-inline: 16px; bottom: 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between;
+          padding: 12px 16px; border-radius: 12px; background: #13203a; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 20; }
         :root {
           color-scheme: light;
           font: 16px/1.55 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif;

@@ -31,7 +31,7 @@ public static partial class Shop
         routes.MapGet("/cards", Cards);
         routes.MapPost("/cards", AddCard);
         routes.MapPost("/checkout/review", Review);
-        routes.MapPost("/checkout/place", Place);
+        routes.MapPost("/checkout/place", Place).RequireRateLimiting("orders");
         routes.MapGet("/favorites", Favorites);
         routes.MapPost("/favorites", ToggleFavorite);
         CustomerOrders.Map(routes);
