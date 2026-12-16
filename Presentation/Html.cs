@@ -31,7 +31,7 @@ public sealed class Html(IAntiforgery antiforgery)
         var switches = "<div class='switches'>" +
             (arabic ? $"<a class='lang' href='/lang/en?back={back}' lang='en' hreflang='en'>English</a>"
                     : $"<a class='lang' href='/lang/ar?back={back}' lang='ar' hreflang='ar'>العربية</a>") +
-            $"<a class='theme-toggle' href='/theme/{(theme == "dark" ? "light" : "dark")}?back={back}' aria-label='{(theme == "dark" ? "Light" : "Dark")}'>" +
+            $"<a class='theme-toggle' href='/theme/{(theme == "dark" ? "light" : "dark")}?back={back}' aria-label='{(theme == "dark" ? "Switch to light theme" : "Switch to dark theme")}'>" +
             "<span aria-hidden='true'></span></a></div>";
         var navigation = context.User.Identity?.IsAuthenticated == true
             ? NavLink(context, "/home", context.User.IsInRole("Customer") ? "Account" : "Dashboard") + Flow.Navigation(context) + NavLink(context, "/account/password", "Password") + Post(context, "/logout", "", "Log out")

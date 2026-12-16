@@ -63,6 +63,16 @@ public static class Workspaces
             WHERE s.status IN ('Placed','Accepted','Assigned','Picked Up') AND dbo.h_AdminCanManageBusiness(@id,b.business_id)=1
             ORDER BY o.order_date, s.suborder_id
             """, ct, Int("@id", UserId(context)));
+        var zones = await db.QueryAsync("""
+            SELECT z.zone_id, z.zone_name,
+                   (SELECT COUNT(*) FROM dbo.SubOrder s JOIN dbo.Orders o ON o.order_id = s.order_id
+                    WHERE o.zone_id = z.zone_id AND s.status IN ('Placed','Accepted','Assigned','Picked Up')) AS open_parts,
+                   (SELECT COUNT(*) FROM dbo.SubOrder s JOIN dbo.Orders o ON o.order_id = s.order_id
+                    WHERE o.zone_id = z.zone_id AND s.status = 'Accepted') AS waiting,
+                   (SELECT COUNT(*) FROM dbo.Rider r JOIN dbo.Users u ON u.user_id = r.rider_id
+                    WHERE r.zone_id = z.zone_id AND r.is_available = 1 AND u.account_status = 'Active') AS riders
+            FROM dbo.Zone z ORDER BY z.zone_id
+            """, ct);
         var content = Dashboard(profile.Text("role"), "Operations",
             profile.Text("zone_name").Length > 0 ? "Managing " + profile.Text("zone_name") : "Marketplace overview",
             Link("/admin/manage", "Manage marketplace", "button") + Link("/admin/reports", "Platform reports") +
@@ -70,6 +80,7 @@ public static class Workspaces
             Flash(context, new Dictionary<string, string> { ["approved"] = "Business approved.", ["rejected"] = "Business rejected." }) +
             "<section aria-labelledby='health'><h2 id='health'>Platform health today</h2><div class='metric-grid'>" +
             string.Concat(metrics.Select(m => Metric(m.Label, Format(snapshot?.GetValueOrDefault(m.Key))))) + "</div></section>" +
+            ZoneMap(zones) +
             (discrepancies.Count == 0 ? Notice("All order totals reconcile.", true) : Notice("Some order totals do not match. Review the discrepancies below.") +
                 Table("Order discrepancies", discrepancies, ("order_id", "Order"), ("expected_total", "Expected"), ("order_total", "Recorded"), ("payment_amount", "Paid"))) +
             "<section aria-labelledby='approvals'><h2 id='approvals'>Pending business approvals</h2>" +
@@ -77,6 +88,38 @@ public static class Workspaces
         content += Table("Live order queue", queue, ("order_id", "Order"), ("business_name", "Store"),
             ("zone_name", "Zone"), ("status", "Stage"), ("minutes_open", "Minutes since checkout"));
         return html.Page(context, "Admin workspace", content);
+    }
+
+    // A schematic Cairo map: each zone is a lantern sized by open orders and colored by rider cover.
+    private static readonly Dictionary<string, (int X, int Y)> Places = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Zamalek"] = (205, 118), ["Heliopolis"] = (330, 70), ["New Cairo"] = (385, 205), ["Maadi"] = (230, 238),
+    };
+
+    private static string ZoneMap(List<Row> zones)
+    {
+        int spare = 0;
+        var marks = string.Concat(zones.Select(z =>
+        {
+            var (x, y) = Places.TryGetValue(z.Text("zone_name"), out var at) ? at : (60 + 70 * spare++, 275);
+            int open = z.Number("open_parts"), waiting = z.Number("waiting"), riders = z.Number("riders");
+            var health = riders == 0 && open > 0 ? "alert" : waiting > riders ? "strain" : open == 0 ? "quiet" : "ok";
+            var label = health switch { "alert" => "No riders online", "strain" => "Needs riders", "quiet" => "Quiet", _ => "Covered" };
+            int r = Math.Min(34, 12 + open * 4);
+            return $"<g class='zone {health}' role='listitem' aria-label='{Encode(z.Text("zone_name"))}: {open} open, {waiting} waiting, {riders} riders, {label}'>" +
+                $"<circle class='glow' cx='{x}' cy='{y}' r='{r + 10}'/><circle cx='{x}' cy='{y}' r='{r}'/>" +
+                $"<text x='{x}' y='{y + r + 18}' class='zone-name'>{Encode(z.Text("zone_name"))}</text>" +
+                $"<text x='{x}' y='{y + 5}' class='zone-count'>{open}</text></g>";
+        }));
+        var legend = string.Concat(zones.Select(z =>
+            $"<li><strong>{Encode(z.Text("zone_name"))}</strong> <span>{z.Number("open_parts")} open</span> · " +
+            $"<span>{z.Number("waiting")} waiting</span> · <span>{z.Number("riders")} riders</span></li>"));
+        return "<section class='panel zone-map' aria-labelledby='zone-map-title'><h2 id='zone-map-title'>Zone health</h2>" +
+            "<p class='muted'>Circle size shows open orders. Teal: riders cover the zone. Amber: orders are waiting for riders. Red: no rider online.</p>" +
+            "<div class='map-wrap'><svg viewBox='0 0 460 310' role='list' aria-label='Zone health map'>" +
+            "<path class='nile' d='M150 0 C 170 60, 190 90, 180 130 S 170 200, 195 250 S 215 300, 205 310'/>" +
+            "<path class='island' d='M190 100 q 12 18 2 44 q -14 -16 -2 -44z'/>" +
+            marks + "</svg><ul class='zone-legend'>" + legend + "</ul></div></section>";
     }
 
     private static async Task<IResult> Approval(HttpContext context, Database db)
@@ -100,13 +143,16 @@ public static class Workspaces
         if (business is null)
             return html.Page(context, "Partner workspace", content + "<section class='panel'><h2>No business registered</h2><p>Register your business to start selling. An admin reviews it before it goes live.</p>" + Link("/partner/manage", "Register my business", "button") + "</section>");
         var incoming = await db.QueryAsync("""
-            SELECT s.order_id, s.suborder_id, p.name AS product, ci.quantity, ci.notes
+            SELECT s.order_id, s.suborder_id, s.status, p.name AS product, ci.quantity, ci.notes,
+                   DATEDIFF(minute, o.order_date, GETDATE()) AS minutes_open, u.first_name + ' ' + u.last_name AS rider_name
             FROM dbo.SubOrder s
             JOIN dbo.Orders o ON o.order_id = s.order_id
             JOIN dbo.CartItem ci ON ci.cart_id = o.cart_id
             JOIN dbo.Product p ON p.product_id = ci.product_id AND p.business_id = s.business_id
-            WHERE s.business_id = @business AND s.status = 'Placed'
-            ORDER BY s.order_id, p.name
+            LEFT JOIN dbo.Delivery d ON d.suborder_id = s.suborder_id
+            LEFT JOIN dbo.Users u ON u.user_id = d.rider_id
+            WHERE s.business_id = @business AND s.status IN ('Placed', 'Accepted', 'Assigned', 'Picked Up')
+            ORDER BY o.order_date, s.suborder_id, p.name
             """, ct, Int("@business", business.Number("business_id")));
         var orders = await db.QueryAsync("""
             SELECT o.order_id, o.order_date, s.status, s.total_price, d.delivered_at
@@ -119,28 +165,53 @@ public static class Workspaces
             $"{business.Text("zone_name")} · {business.Text("status")} · {Hours(business["opening_hour"], business["closing_hour"])}",
             Link("/partner/manage#inventory", "Manage inventory", "button") + Link("/partner/reports", "Sales reports")) +
             "<div class='metric-grid'>" +
-            Metric("Awaiting acceptance", incoming.Select(r => r.Number("suborder_id")).Distinct().Count().ToString()) +
+            Metric("Awaiting acceptance", incoming.Where(r => r.Text("status") == "Placed").Select(r => r.Number("suborder_id")).Distinct().Count().ToString()) +
             Metric("Waiting for a rider", orders.Count(o => o.Text("status") == "Accepted").ToString()) +
             Metric("In delivery", orders.Count(o => o.Text("status") is "Assigned" or "Picked Up").ToString()) +
             Metric("Delivered sales · all time", Flow.EGP(orders.Where(o => o.Text("status") == "Delivered").Sum(o => Flow.Number(o, "total_price")))) +
             Metric("Products at 5 units or less", products.Count(p => p.Number("stock") <= 5).ToString()) + "</div>";
         content += Flow.Message(context, ("accepted", "Order accepted. A rider picks it up as soon as one is free.")) +
-            "<section><h2>Incoming orders</h2>";
-        if (incoming.Count == 0) content += "<p>No orders waiting for acceptance.</p>";
-        foreach (var group in incoming.GroupBy(row => row.Number("suborder_id")))
-        {
-            var items = string.Concat(group.Select(row =>
-                $"<li>{row.Number("quantity")} × {Encode(row.Text("product"))} {Encode(row.Text("notes"))}</li>"));
-            content += $"<article class='panel'><h3>Order {group.First().Number("order_id")}</h3><ul>{items}</ul>" +
-                html.Post(context, "/partner/accept", Hidden("suborder_id", group.Key), "Accept order") + "</article>";
-        }
-        content += "</section>";
+            Board(context, html, incoming);
         if (business.Text("suspension_reason").Length > 0) content += Notice(business.Text("suspension_reason"));
         content += Table("Store orders", orders, ("order_id","Order"), ("order_date","Placed"), ("status","Stage"),
                 ("total_price","Products (EGP)"), ("delivered_at","Delivered")) +
             Table("Stock overview", products, ("product_name","Product"), ("category","Category"),
                 ("final_price","Selling price (EGP)"), ("stock","Units left"), ("is_available","Enabled"));
         return html.Page(context, "Partner workspace", content);
+    }
+
+    // The kitchen board: one column per stage, one ticket per order part, oldest first.
+    private static string Board(HttpContext context, Html html, List<Row> rows)
+    {
+        var columns = new (string Status, string Title, string Hint)[]
+        {
+            ("Placed", "New", "Accept to start preparing."),
+            ("Accepted", "Preparing", "Waiting for a free rider."),
+            ("Assigned", "Rider coming", "Have it ready at the counter."),
+            ("Picked Up", "On the way", "The rider has it."),
+        };
+        var parts = rows.GroupBy(r => r.Number("suborder_id")).ToList();
+        var board = string.Concat(columns.Select(column =>
+        {
+            var tickets = parts.Where(g => g.First().Text("status") == column.Status).Select(g =>
+            {
+                var first = g.First();
+                int minutes = first.Number("minutes_open");
+                var late = column.Status == "Placed" && minutes >= 10 ? " late" : "";
+                var items = string.Concat(g.Select(r => $"<li><b>{r.Number("quantity")}×</b> {Encode(r.Text("product"))}" +
+                    (r.Text("notes").Length > 0 ? $"<small>{Encode(r.Text("notes"))}</small>" : "") + "</li>"));
+                var rider = first.Text("rider_name").Length > 0 ? $"<p class='ticket-rider'>{Encode(first.Text("rider_name"))}</p>" : "";
+                var action = column.Status == "Placed" ? html.Post(context, "/partner/accept", Hidden("suborder_id", g.Key), "Accept order") : "";
+                return $"<article class='kitchen-ticket{late}'><header><h4>Order {first.Number("order_id")}</h4>" +
+                    $"<span class='ticket-time'>{minutes} min</span></header><ul>{items}</ul>{rider}{action}</article>";
+            }).ToList();
+            return $"<section class='board-column' data-stage='{Encode(column.Status)}' aria-labelledby='stage-{column.Status.Replace(' ', '-')}'>" +
+                $"<header><h3 id='stage-{column.Status.Replace(' ', '-')}'>{column.Title}</h3><span class='count'>{tickets.Count}</span></header>" +
+                $"<p class='muted'>{column.Hint}</p>" +
+                (tickets.Count == 0 ? "<p class='board-empty'>Nothing here.</p>" : string.Concat(tickets)) + "</section>";
+        }));
+        return "<section aria-labelledby='board-title'><h2 id='board-title'>Kitchen board</h2>" +
+            $"<div class='kitchen-board'>{board}</div></section>";
     }
 
     private static async Task<IResult> Accept(HttpContext context, Database db)
@@ -164,29 +235,31 @@ public static class Workspaces
         bool available = profile.Flag("is_available");
         var today = (await db.QueryAsync("SELECT * FROM dbo.My_Earnings(@id, CAST(GETDATE() AS date), CAST(GETDATE() AS date))",
             ct, Int("@id", UserId(context)))).Single();
-        var content = Dashboard("Rider", profile.Text("rider_name"), profile.Text("zone_name"),
-            html.Post(context, "/rider/availability", Hidden("available", available ? "0" : "1"), available ? "Go unavailable" : "Go available") +
-            Link("/rider/reports", "History and earnings")) +
-            "<div class='metric-grid'>" + Metric("Availability", available ? "Available" : "Offline") +
-            Metric("Active deliveries", deliveries.Count.ToString()) + Metric("Delivered today", today.Text("completed_deliveries")) +
-            Metric("Earned today", Flow.EGP(Flow.Number(today, "total_earnings"))) + "</div>" +
+        var toggle = html.Post(context, "/rider/availability", Hidden("available", available ? "0" : "1"),
+            available ? "Go unavailable" : "Go available", formClass: "shift-toggle" + (available ? " on" : ""));
+        var content = "<div class='rider-screen'>" +
+            $"<section class='rider-top'><div><p class='eyebrow'>{Encode(profile.Text("zone_name"))}</p><h1>{Encode(profile.Text("rider_name"))}</h1>" +
+            $"<p class='shift-state{(available ? " on" : "")}'><span aria-hidden='true'></span>{(available ? "Available" : "Offline")}</p></div>{toggle}</section>" +
+            "<div class='rider-stats'>" + Metric("Delivered today", today.Text("completed_deliveries")) +
+            Metric("Earned today", Flow.EGP(Flow.Number(today, "total_earnings"))) + Metric("Active deliveries", deliveries.Count.ToString()) + "</div>" +
             Flash(context, new Dictionary<string, string> { ["availability"] = "Availability updated.", ["delivery"] = "Delivery status updated." }) +
             "<section aria-labelledby='deliveries'><h2 id='deliveries'>Active deliveries</h2>";
-        if (deliveries.Count == 0) content += "<p class='muted'>You have no active deliveries.</p>";
-        else
+        if (deliveries.Count == 0)
+            content += $"<p class='rider-empty'>{(available ? "You're online. New deliveries appear here by themselves." : "Go available to receive deliveries.")}</p>";
+        foreach (var d in deliveries)
         {
-            content += "<div class='role-grid'>" + string.Concat(deliveries.Select(d =>
-            {
-                bool pickedUp = d.Text("status") == "Picked Up";
-                return $"<article class='panel'><h3>{Encode(d.Text("business_name"))}</h3><p class='muted'>Order {d.Number("order_id")}</p>" +
-                    Flow.Tracker(d.Text("status"), null, d.GetValueOrDefault("assigned_at"), null, null) +
-                    $"<p class='status'>{(pickedUp ? "Next: deliver to the customer" : "Next: pick up from the business")}</p>" +
-                    $"<p>{Encode(d.Text("customer_name"))}<br>{Encode(d.Text("address_description"))}</p>" +
-                    html.Post(context, "/rider/delivery", Hidden("delivery_id", d.Text("delivery_id")) + Hidden("action", pickedUp ? "deliver" : "pickup"),
-                        pickedUp ? "Mark delivered" : "Mark picked up") + "</article>";
-            })) + "</div>";
+            bool pickedUp = d.Text("status") == "Picked Up";
+            content += $"<article class='job{(pickedUp ? " carrying" : "")}'>" +
+                $"<p class='job-step'>{(pickedUp ? "Next: deliver to the customer" : "Next: pick up from the business")}</p>" +
+                "<ol class='route'>" +
+                $"<li class='{(pickedUp ? "done" : "here")}'><small>Store</small><strong>{Encode(d.Text("business_name"))}</strong><span>Order {d.Number("order_id")}</span></li>" +
+                $"<li class='{(pickedUp ? "here" : "")}'><small>Customer</small><strong>{Encode(d.Text("customer_name"))}</strong><span>{Encode(d.Text("address_description"))}</span></li>" +
+                "</ol>" +
+                html.Post(context, "/rider/delivery", Hidden("delivery_id", d.Text("delivery_id")) + Hidden("action", pickedUp ? "deliver" : "pickup"),
+                    pickedUp ? "Mark delivered" : "Mark picked up", formClass: "job-action") + "</article>";
         }
-        return html.Page(context, "Rider workspace", content + "</section>");
+        content += "</section>" + Link("/rider/reports", "History and earnings", "text-link") + "</div>";
+        return html.Page(context, "Rider workspace", content);
     }
 
     private static async Task<IResult> Availability(HttpContext context, Database db)

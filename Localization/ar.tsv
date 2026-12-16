@@ -632,3 +632,26 @@ Enter a name, a category and a price above 0. If the product has a discount, the
 The discount must be between 0 and 50% of the price. Enter a smaller amount.	لازم الخصم يكون بين 0 و50% من السعر. أدخل مبلغًا أقل.
 Something in your cart changed: a product or business is unavailable, a business is closed now, the voucher was used, or your active address changed. Review the cart and try again.	فيه حاجة اتغيرت في سلتك: منتج أو متجر غير متاح، أو متجر مغلق الآن، أو القسيمة اتستخدمت، أو عنوانك النشط اتغير. راجع السلة وحاول مرة أخرى.
 The payment cannot be made. Choose a saved card that has not expired, pay Cash, or make sure your wallet balance covers the total.	تعذّر الدفع. اختر بطاقة محفوظة غير منتهية، أو ادفع كاش، أو تأكد أن رصيد محفظتك يغطي الإجمالي.
+Kitchen board	لوحة المطبخ
+New	جديد
+Preparing	قيد التحضير
+Rider coming	المندوب جاي
+On the way	في الطريق
+Accept to start preparing.	اقبل الطلب لتبدأ التحضير.
+Waiting for a free rider.	في انتظار مندوب متاح.
+Have it ready at the counter.	جهّزه على الكاونتر.
+The rider has it.	الطلب مع المندوب.
+Nothing here.	لا يوجد شيء هنا.
+Store	المتجر
+Customer	العميل
+You're online. New deliveries appear here by themselves.	أنت متصل. التوصيلات الجديدة هتظهر هنا تلقائيًا.
+Go available to receive deliveries.	ابدأ استقبال الطلبات لتصلك التوصيلات.
+Zone health	حالة المناطق
+Zone health map	خريطة حالة المناطق
+Circle size shows open orders. Teal: riders cover the zone. Amber: orders are waiting for riders. Red: no rider online.	حجم الدائرة يوضح الطلبات المفتوحة. الأخضر المائي: المندوبون مغطين المنطقة. الكهرماني: طلبات في انتظار مندوب. الأحمر: لا يوجد مندوب متصل.
+Covered	مغطاة
+Needs riders	تحتاج مندوبين
+No riders online	لا يوجد مندوب متصل
+Quiet	هادئة
+Switch to light theme	التبديل للمظهر الفاتح
+Switch to dark theme	التبديل للمظهر الداكن

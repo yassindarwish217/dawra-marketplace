@@ -67,4 +67,30 @@ public class HttpTests(DawraApp app) : IClassFixture<DawraApp>
         var body = await Client().GetStringAsync("/api/v1/zones");
         Assert.Contains("Maadi", body);
     }
+
+    [Fact]
+    public async Task ArabicPagesAreRightToLeftAndTranslated()
+    {
+        var client = Client();
+        client.DefaultRequestHeaders.Add("Cookie", "dawra.lang=ar");
+        var html = await client.GetStringAsync("/login/customer");
+        Assert.Contains("<html lang='ar' dir='rtl'", html);
+        Assert.Contains("تسجيل الدخول", html);
+        Assert.DoesNotContain(">Log in<", html);
+    }
+
+    [Theory]
+    [InlineData("/login/customer")]
+    [InlineData("/register/customer")]
+    [InlineData("/register/partner")]
+    public async Task EveryFieldHasALabelAndEveryButtonHasAName(string path)
+    {
+        var html = await Client().GetStringAsync(path);
+        var unlabeled = System.Text.RegularExpressions.Regex.Matches(html, "<input (?![^>]*type='hidden')[^>]*>")
+            .Where(m => !html[..m.Index].EndsWith("<label>", StringComparison.Ordinal) &&
+                        html.LastIndexOf("<label>", m.Index, StringComparison.Ordinal) < html.LastIndexOf("</label>", m.Index, StringComparison.Ordinal))
+            .Select(m => m.Value).ToList();
+        Assert.Empty(unlabeled);
+        Assert.DoesNotMatch("<button[^>]*>\\s*</button>", html);
+    }
 }
