@@ -12,6 +12,9 @@ public static class Platform
     public static void Map(WebApplication app)
     {
         app.MapHealthChecks("/health");
+        // Language and theme are remembered for a year in plain cookies (no personal data).
+        app.MapGet("/lang/{code}", (HttpContext c, string code, string? back) => Remember(c, Localizer.Cookie, code is "ar" ? "ar" : "en", back));
+        app.MapGet("/theme/{mode}", (HttpContext c, string mode, string? back) => Remember(c, "dawra.theme", mode is "dark" ? "dark" : "light", back));
         app.MapGet("/live", Live).RequireAuthorization();
         app.MapGet("/account/password", PasswordPage).RequireAuthorization();
         app.MapPost("/account/password", ChangePassword).RequireAuthorization().RequireRateLimiting("account");
@@ -28,6 +31,13 @@ public static class Platform
                 .Select(b => new { id = b.Number("business_id"), name = b.Text("name"), type = b.Text("business_type"),
                     deliveryMinutes = b.Number("expected_delivery_time") })));
         api.MapGet("/orders/{id:int}/timeline", Timeline).RequireAuthorization(p => p.RequireRole("Customer"));
+    }
+
+    private static IResult Remember(HttpContext c, string name, string value, string? back)
+    {
+        c.Response.Cookies.Append(name, value, new CookieOptions
+            { MaxAge = TimeSpan.FromDays(365), SameSite = SameSiteMode.Lax, HttpOnly = true, IsEssential = true });
+        return Results.Redirect(Accounts.LocalReturn(back) ?? "/");
     }
 
     // Server-sent events: tells the page when something it shows has changed.

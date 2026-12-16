@@ -1,0 +1,634 @@
+# English text<TAB>Arabic text. Lines starting with # are comments. A key ending in a space is a prefix.
+A Zone Admin can only blacklist customers whose active address is in their zone.	مسؤول المنطقة يقدر يحظر العملاء اللي عنوانهم النشط في منطقته فقط.
+A Zone Admin can only suspend businesses in their own zone.	مسؤول المنطقة يقدر يوقف المتاجر اللي في منطقته فقط.
+A business in your cart does not deliver to your active address. Remove its products or change your active address.	فيه متجر في سلتك لا يوصّل لعنوانك النشط. احذف منتجاته أو غيّر عنوانك.
+A business needs at least one phone number. Add another one before removing this one.	لازم يكون للمتجر رقم هاتف واحد على الأقل. أضف رقمًا آخر قبل حذف هذا الرقم.
+A delivery zone is required. Registration opens once an admin adds a zone.	لازم تختار منطقة توصيل. التسجيل يفتح بعد ما المسؤول يضيف منطقة.
+A username, email, plate or license is already registered. Check your details.	اسم المستخدم أو البريد أو رقم اللوحة أو الرخصة مسجّل من قبل. راجع بياناتك.
+A zone with this name already exists. Choose another name.	فيه منطقة بنفس الاسم. اختر اسمًا آخر.
+Accept order	قبول الطلب
+Accepted	تم القبول
+Access	الوصول
+Account	حسابي
+Account created. You can log in now.	تم إنشاء الحساب. تقدر تسجّل الدخول الآن.
+Accounts	الحسابات
+Action	الإجراء
+Active	نشط
+Active address	العنوان النشط
+Active address changed.	تم تغيير العنوان النشط.
+Active businesses	المتاجر النشطة
+Active deliveries	التوصيلات الجارية
+Active vouchers	القسائم الفعّالة
+Add a card	إضافة بطاقة
+Add a product	إضافة منتج
+Add address	إضافة عنوان
+Add an address	إضافة عنوان
+Add phone (11 digits)	إضافة رقم هاتف (11 رقمًا)
+Add product	إضافة المنتج
+Add to cart	أضف إلى السلة
+Address added and made active.	تمت إضافة العنوان وتفعيله.
+Address deleted.	تم حذف العنوان.
+Address updated.	تم تحديث العنوان.
+Addresses	العناوين
+All	الكل
+All areas	كل المناطق
+All categories	كل الفئات
+All order totals reconcile.	كل إجماليات الطلبات مطابقة.
+All orders	كل الطلبات
+Amount	المبلغ
+An order on its way uses this address, so it cannot be changed until that order is delivered or cancelled.	فيه طلب في الطريق على هذا العنوان، فلا يمكن تعديله حتى يتم التوصيل أو الإلغاء.
+Approve	موافقة
+Assign or move a Zone Admin	تعيين أو نقل مسؤول منطقة
+Assign zone	تعيين المنطقة
+Assigned	تم تعيين مندوب
+Availability	الإتاحة
+Availability updated.	تم تحديث الإتاحة.
+Available	متاح
+Available riders	المندوبون المتاحون
+Available vouchers	القسائم المتاحة
+Average order (EGP)	متوسط الطلب (ج.م)
+Average rating	متوسط التقييم
+Average tracked minutes	متوسط الدقائق المسجّلة
+Avg. delivery minutes	متوسط دقائق التوصيل
+Avg. minutes (all time)	متوسط الدقائق (كل الوقت)
+Awaiting acceptance	في انتظار قبول المتجر
+Back to browse	العودة للتصفح
+Back to orders	العودة للطلبات
+Back to start	العودة للبداية
+Blacklist a customer	حظر عميل
+Blacklist customer	حظر العميل
+Blacklist lifted.	تم رفع الحظر.
+Blacklists you set	الحظر الذي فرضته
+Brand	النوع
+Browse	تصفّح
+Browse businesses	تصفّح المتاجر
+Browse stores	تصفّح المتاجر
+Business	المتجر
+Business application	طلب تسجيل المتجر
+Business approved.	تمت الموافقة على المتجر.
+Business performance	أداء المتجر
+Business phones	أرقام هاتف المتجر
+Business profiles	ملفات المتاجر
+Business profiles, customer access and delivery zones	ملفات المتاجر وصلاحيات العملاء ومناطق التوصيل
+Business rating	تقييم المتجر
+Business ratings	تقييمات المتاجر
+Business reinstated.	تمت إعادة تفعيل المتجر.
+Business rejected.	تم رفض المتجر.
+Business submitted for approval.	تم إرسال المتجر للمراجعة.
+Business suspended.	تم إيقاف المتجر.
+Business type	نوع المتجر
+Business website	موقع المتجر
+Cancel order	إلغاء الطلب
+Cancelled	ملغي
+Card	بطاقة
+Card saved.	تم حفظ البطاقة.
+Cardholder	حامل البطاقة
+Cardholder name	اسم حامل البطاقة
+Cart	السلة
+Cart created.	تم إنشاء السلة.
+Cash	كاش
+Category	الفئة
+Change a zone fee	تغيير رسوم منطقة
+Change address	تغيير العنوان
+Change password	تغيير كلمة المرور
+Change role	تغيير الدور
+Changes saved.	تم حفظ التغييرات.
+Check the card: 16 digits, the cardholder's name and an expiry date that is not in the past.	راجع البطاقة: 16 رقمًا واسم حامل البطاقة وتاريخ انتهاء لم يمر.
+Check the opening and closing hours, the website (it must start with http or https) and the 11-digit phone number.	راجع مواعيد الفتح والإغلاق والموقع (لازم يبدأ بـ http أو https) ورقم الهاتف المكوّن من 11 رقمًا.
+Check your password (12–128 characters), email, date of birth and 11-digit phone number.	راجع كلمة المرور (12–128 حرفًا) والبريد وتاريخ الميلاد ورقم الهاتف المكوّن من 11 رقمًا.
+Checkout	إتمام الطلب
+Choose a Zone Admin and a zone.	اختر مسؤول منطقة ومنطقة.
+Choose a business and write the reason for the suspension.	اختر متجرًا واكتب سبب الإيقاف.
+Choose a customer and write the reason for the blacklist.	اختر عميلًا واكتب سبب الحظر.
+Choose a rider rating from 1 to 5.	اختر تقييم المندوب من 1 إلى 5.
+Choose a status and type from the available filters.	اختر الحالة والنوع من الفلاتر المتاحة.
+Choose a suspended business to reinstate.	اختر متجرًا موقوفًا لإعادة تفعيله.
+Choose a valid order.	اختر طلبًا صحيحًا.
+Choose a zone and enter a fee of 0 or more.	اختر منطقة وأدخل رسومًا 0 أو أكثر.
+Choose a zone and enter the vehicle, plate and license details.	اختر منطقة وأدخل بيانات المركبة واللوحة والرخصة.
+Choose an active address before creating a cart.	اختر عنوانًا نشطًا قبل إنشاء السلة.
+Choose an active address first.	اختر عنوانًا نشطًا أولًا.
+Choose an address in the same zone as the original order.	اختر عنوانًا في نفس منطقة الطلب الأصلي.
+Choose one of your addresses for the reorder.	اختر أحد عناوينك لإعادة الطلب.
+Choose one of your own saved addresses.	اختر أحد عناوينك المحفوظة.
+Choose valid dates with the start on or before the end.	اختر تواريخ صحيحة تكون البداية فيها قبل النهاية أو في نفس اليوم.
+Choose where your next order goes.	اختر عنوان طلبك القادم.
+Closed	مغلق
+Closing	الإغلاق
+Closing hour	ساعة الإغلاق
+Code	الكود
+Commission (EGP)	العمولة (ج.م)
+Commission for selected day	العمولة لليوم المختار
+Compare zones, revenue, rider performance and the marketplace catalog.	قارن المناطق والإيرادات وأداء المندوبين وكتالوج المنصة.
+Completed	مكتمل
+Configure SQL Server, then reopen this page.	اضبط SQL Server ثم افتح الصفحة مرة أخرى.
+Configure the SQL Server connection, then reopen the workspace.	اضبط اتصال SQL Server ثم افتح لوحة العمل مرة أخرى.
+Connect the database	اربط قاعدة البيانات
+Continue shopping	كمّل التسوق
+Copy available items into a new cart and make the selected address active?	ننسخ المنتجات المتاحة لسلة جديدة ونفعّل العنوان المختار؟
+Copy to cart	انسخ للسلة
+Create a zone	إنشاء منطقة
+Create admin	إنشاء مسؤول
+Create an account	إنشاء حساب
+Create an admin	إنشاء مسؤول
+Create zone	إنشاء المنطقة
+Cuisine type (restaurant)	نوع المطبخ (للمطاعم)
+Current password	كلمة المرور الحالية
+Daily earnings	الأرباح اليومية
+Daily revenue	الإيرادات اليومية
+Dashboard	لوحة التحكم
+Database connection required	مطلوب اتصال بقاعدة البيانات
+Date of birth	تاريخ الميلاد
+Dawra keeps only the brand and last four digits of a card, never the full number.	دورة تحتفظ بنوع البطاقة وآخر أربعة أرقام فقط، ولا تحفظ الرقم الكامل أبدًا.
+Deactivate	إيقاف
+Delete	حذف
+Delete this address?	حذف هذا العنوان؟
+Delivered	تم التوصيل
+Delivered today	وصل اليوم
+Deliveries (all time)	التوصيلات (كل الوقت)
+Delivering to 	التوصيل إلى 
+Delivery	التوصيل
+Delivery address	عنوان التوصيل
+Delivery area	منطقة التوصيل
+Delivery earnings	أرباح التوصيل
+Delivery fee (EGP)	رسوم التوصيل (ج.م)
+Delivery fee updated.	تم تحديث رسوم التوصيل.
+Delivery fees (EGP)	رسوم التوصيل (ج.م)
+Delivery history	سجل التوصيلات
+Delivery status updated.	تم تحديث حالة التوصيل.
+Delivery zone	منطقة التوصيل
+Delivery zones	مناطق التوصيل
+Description	الوصف
+Details	التفاصيل
+Discount amount	قيمة الخصم
+Discount amount (EGP). Enter 0 to remove it.	قيمة الخصم (ج.م). أدخل 0 لإلغائه.
+Discount type	نوع الخصم
+Earned today	أرباح اليوم
+Earnings, completed deliveries and customer ratings	الأرباح والتوصيلات المكتملة وتقييمات العملاء
+Email	البريد الإلكتروني
+Enabled	مفعّل
+Enter a quantity between 1 and 10.	أدخل كمية من 1 إلى 10.
+Enter a whole number of units, zero or more.	أدخل عددًا صحيحًا من الوحدات، صفر أو أكثر.
+Enter a zone name and a delivery fee of 0 or more.	أدخل اسم المنطقة ورسوم توصيل 0 أو أكثر.
+Enter your details to register.	أدخل بياناتك للتسجيل.
+Enter your username and password.	أدخل اسم المستخدم وكلمة المرور.
+Expected	المتوقع
+Expected delivery minutes	دقائق التوصيل المتوقعة
+Expiration date	تاريخ الانتهاء
+Expires	ينتهي
+Expiry	الانتهاء
+Expiry date	تاريخ الانتهاء
+Favorites	المفضلة
+Favorites updated.	تم تحديث المفضلة.
+Feedback	التقييم
+Feedback submitted. Thank you.	تم إرسال تقييمك. شكرًا لك.
+Find an account by name or username.	ابحث عن حساب بالاسم أو اسم المستخدم.
+Find products	ابحث عن منتجات
+First name	الاسم الأول
+Fixed amount	مبلغ ثابت
+Food category (restaurant)	فئة الطعام (للمطاعم)
+From	من
+Go available	ابدأ استقبال الطلبات
+Go available, manage deliveries, and track your earnings.	ابدأ استقبال الطلبات وتابع توصيلاتك وأرباحك.
+Go unavailable	أوقف استقبال الطلبات
+Gross product sales	إجمالي مبيعات المنتجات
+Gross sales (EGP)	إجمالي المبيعات (ج.م)
+Headline	العنوان
+History & earnings	السجل والأرباح
+History and earnings	السجل والأرباح
+In delivery	في الطريق
+Invalid dates	تواريخ غير صحيحة
+Invalid filters	فلاتر غير صحيحة
+Invalid password length.	طول كلمة المرور غير صحيح.
+Inventory	المخزون
+Issue a voucher	إصدار قسيمة
+Issue voucher	إصدار القسيمة
+It is recorded against your cash payment, so nothing is added to your wallet.	تم تسجيله على دفعك الكاش، فلن يُضاف شيء لمحفظتك.
+It will be added to your wallet balance.	سيُضاف إلى رصيد محفظتك.
+Last four digits	آخر أربعة أرقام
+Last name	اسم العائلة
+Leave feedback	اكتب تقييمك
+License number	رقم الرخصة
+Lift a blacklist	رفع حظر
+Lift blacklist	رفع الحظر
+List your business, run your catalog, and see what’s selling.	سجّل متجرك وأدر منتجاتك وتابع الأكثر مبيعًا.
+Listed	معروض
+Live order queue	الطلبات المباشرة
+Local delivery marketplace	منصة توصيل محلية
+Log in	تسجيل الدخول
+Log out	تسجيل الخروج
+Low ratings today	تقييمات منخفضة اليوم
+Low stock	مخزون منخفض
+Make active	اجعله نشطًا
+Manage	إدارة
+Manage addresses	إدارة العناوين
+Manage business	إدارة المتجر
+Manage customer access	إدارة صلاحيات العملاء
+Manage inventory	إدارة المخزون
+Manage marketplace	إدارة المنصة
+Manage saved cards	إدارة البطاقات المحفوظة
+Managing 	إدارة 
+Mark delivered	تم التوصيل
+Mark picked up	تم الاستلام من المتجر
+Marketplace management	إدارة المنصة
+Marketplace overview	نظرة عامة على المنصة
+Middle name	الاسم الأوسط
+Minutes	الدقائق
+Minutes since checkout	دقائق منذ الطلب
+My area	منطقتي
+My business	متجري
+My cards	بطاقاتي
+My cart	سلتي
+My orders	طلباتي
+My performance	أدائي
+Name	الاسم
+New	جديد
+New address	عنوان جديد
+New fee (EGP)	الرسوم الجديدة (ج.م)
+New password	كلمة المرور الجديدة
+Next: deliver to the customer	التالي: التوصيل للعميل
+Next: pick up from the business	التالي: الاستلام من المتجر
+No	لا
+No active orders	لا توجد طلبات جارية
+No card	بدون بطاقة
+No database connection is configured.	لا يوجد اتصال بقاعدة البيانات.
+No matching stores	لا توجد متاجر مطابقة
+No orders yet	لا توجد طلبات بعد
+No past orders	لا توجد طلبات سابقة
+No rider is available in this zone. Try again in a few minutes.	لا يوجد مندوب متاح في هذه المنطقة. حاول بعد دقائق.
+No voucher	بدون قسيمة
+None of the products in this order are available anymore, so there is nothing to copy.	لا يوجد منتج من هذا الطلب متاح الآن، فلا يوجد ما يُنسخ.
+Note for the store (optional)	ملاحظة للمتجر (اختياري)
+Offline	غير متصل
+Only a Super Admin can assign Zone Admins.	المسؤول العام فقط يقدر يعيّن مسؤولي المناطق.
+Only a Super Admin can change zone fees.	المسؤول العام فقط يقدر يغيّر رسوم المناطق.
+Only a Super Admin can create admins.	المسؤول العام فقط يقدر ينشئ مسؤولين.
+Only a Super Admin can create zones.	المسؤول العام فقط يقدر ينشئ مناطق.
+Only a Super Admin can reinstate a business.	المسؤول العام فقط يقدر يعيد تفعيل متجر.
+Only a signed-in partner can register a business.	الشريك المسجّل فقط يقدر يسجّل متجرًا.
+Only an Active business can be suspended. Refresh the page to see its current status.	يمكن إيقاف المتجر النشط فقط. حدّث الصفحة لمعرفة حالته الحالية.
+Only the admin who set this blacklist can lift it.	المسؤول الذي فرض الحظر فقط يقدر يرفعه.
+Open	مفتوح
+Open 24 hours	مفتوح 24 ساعة
+Opening	الفتح
+Opening hour	ساعة الفتح
+Operations	العمليات
+Order	الطلب
+Order accepted. A rider picks it up as soon as one is free.	تم قبول الطلب. أول مندوب متاح هيستلمه.
+Order cancelled. The refund was recorded.	تم إلغاء الطلب وتسجيل الاسترداد.
+Order discrepancies	فروقات الطلبات
+Order parts	أجزاء الطلب
+Order placed.	تم إرسال طلبك.
+Order summary	ملخص الطلب
+Order total	إجمالي الطلب
+Order tracking	تتبع الطلب
+Orders	الطلبات
+Orders by zone	الطلبات حسب المنطقة
+Orders today	طلبات اليوم
+Outside your delivery area	خارج منطقة التوصيل
+Outside your delivery area.	خارج منطقة التوصيل.
+Paid	مدفوع
+Password	كلمة المرور
+Password (12–128 characters)	كلمة المرور (12–128 حرفًا)
+Password changed.	تم تغيير كلمة المرور.
+Past	السابقة
+Paused	متوقف
+Payment	الدفع
+Payment method	طريقة الدفع
+Pending	قيد المراجعة
+Percentage	نسبة مئوية
+Pharmacy	صيدلية
+Pharmacy type (pharmacy)	نوع الصيدلية (للصيدليات)
+Phone	الهاتف
+Phone (11 digits)	الهاتف (11 رقمًا)
+Phone number removed.	تم حذف رقم الهاتف.
+Picked Up	في الطريق إليك
+Picked up	تم الاستلام
+Place order	تأكيد الطلب
+Placed	تم الطلب
+Plate number	رقم اللوحة
+Platform reports	تقارير المنصة
+Price (EGP)	السعر (ج.م)
+Product	المنتج
+Product added to your cart.	تمت إضافة المنتج للسلة.
+Product category	فئة المنتج
+Product removed.	تم حذف المنتج.
+Product sales	مبيعات المنتجات
+Products (EGP)	المنتجات (ج.م)
+Products at 5 units or less	منتجات بها 5 وحدات أو أقل
+Promo code	كود الخصم
+Quantity	الكمية
+Quantity of 	كمية 
+Quantity updated.	تم تحديث الكمية.
+Rank	الترتيب
+Rate rider	قيّم المندوب
+Ratings	التقييمات
+Reactivate	إعادة تفعيل
+Reason	السبب
+Recorded	مسجّل
+Register	تسجيل
+Register a business to see its performance.	سجّل متجرًا لتشاهد أداءه.
+Register business	تسجيل المتجر
+Register my business	سجّل متجري
+Register your business and manage its products.	سجّل متجرك وأدر منتجاته.
+Register your business first.	سجّل متجرك أولًا.
+Reinstate a business	إعادة تفعيل متجر
+Reinstate business	إعادة تفعيل المتجر
+Reject	رفض
+Rejected	مرفوض
+Remove	حذف
+Remove favorite	إزالة من المفضلة
+Remove item	حذف المنتج
+Reorder	اطلب مرة أخرى
+Repeat new password	أعد كتابة كلمة المرور الجديدة
+Reports	التقارير
+Reset	إعادة ضبط
+Reset dates	إعادة ضبط التواريخ
+Reset filters	مسح الفلاتر
+Restaurant	مطعم
+Revenue (EGP)	الإيرادات (ج.م)
+Revenue day	يوم الإيرادات
+Review businesses, manage zones, and monitor marketplace activity.	راجع المتاجر وأدر المناطق وتابع نشاط المنصة.
+Review order	مراجعة الطلب
+Review your business status and product catalog.	راجع حالة متجرك وقائمة منتجاتك.
+Review your items and choose how to pay.	راجع منتجاتك واختر طريقة الدفع.
+Review your order	راجع طلبك
+Role	الدور
+Sales reports	تقارير المبيعات
+Save card	حفظ البطاقة
+Save changes	حفظ التغييرات
+Save discount	حفظ الخصم
+Save product	حفظ المنتج
+Saved	المحفوظات
+Saved addresses	العناوين المحفوظة
+Saved card	البطاقة المحفوظة
+Saved cards	البطاقات المحفوظة
+Search	بحث
+Search stores and products	ابحث عن متاجر ومنتجات
+See saved products and recommendations from your order history.	شاهد منتجاتك المحفوظة واقتراحات من طلباتك السابقة.
+Selling price (EGP)	سعر البيع (ج.م)
+Set a delivery address	حدد عنوان التوصيل
+Shop nearby restaurants and pharmacies. Follow your order to the door.	اطلب من المطاعم والصيدليات القريبة وتابع طلبك لحد الباب.
+Shortest delivery estimate	أسرع توصيل
+Sold out	نفد
+Some details are invalid. Check the form and try again.	بعض البيانات غير صحيحة. راجع النموذج وحاول مرة أخرى.
+Some order totals do not match. Review the discrepancies below.	بعض إجماليات الطلبات غير مطابقة. راجع الفروقات بالأسفل.
+Sort by	ترتيب حسب
+Stage	المرحلة
+Status	الحالة
+Stock changed while you were editing. Check the current count and try again.	تغيّر المخزون أثناء التعديل. راجع العدد الحالي وحاول مرة أخرى.
+Stock changed. Remove the affected item and choose a smaller quantity.	تغيّر المخزون. احذف المنتج المتأثر واختر كمية أقل.
+Stock overview	نظرة على المخزون
+Store	المتجر
+Store accepted	المتجر قبل الطلب
+Store orders	طلبات المتجر
+Submit for approval	إرسال للمراجعة
+Super Admin	مسؤول عام
+Suspend a business	إيقاف متجر
+Suspend business	إيقاف المتجر
+Suspended	موقوف
+Suspended businesses	المتاجر الموقوفة
+That address already has an active cart. Check out or empty that cart first, or choose another address.	هذا العنوان له سلة نشطة بالفعل. أكمل الطلب أو أفرغ السلة أولًا، أو اختر عنوانًا آخر.
+That phone number is not saved for your business.	رقم الهاتف هذا غير محفوظ لمتجرك.
+The action couldn’t be completed. Refresh the page and try again.	تعذّر تنفيذ الإجراء. حدّث الصفحة وحاول مرة أخرى.
+The cart changed. Review the new total before placing the order.	السلة اتغيرت. راجع الإجمالي الجديد قبل تأكيد الطلب.
+The database connection has not been configured.	لم يتم ضبط الاتصال بقاعدة البيانات.
+The new passwords must match and be 12 to 128 characters long.	لازم كلمتا المرور الجديدتان تتطابقان وطولهما من 12 إلى 128 حرفًا.
+The order exceeds the payment limit. Reduce the quantity or split the order.	الطلب أكبر من حد الدفع. قلّل الكمية أو قسّم الطلب.
+There are no active businesses you can suspend.	لا توجد متاجر نشطة يمكنك إيقافها.
+There are too few units left. Choose a smaller quantity.	الكمية المتبقية قليلة. اختر كمية أقل.
+There is not enough stock for that quantity.	لا يوجد مخزون كافٍ لهذه الكمية.
+There’s nothing to process. Check the selected record and try again.	لا يوجد ما يتم تنفيذه. راجع العنصر المختار وحاول مرة أخرى.
+This address is used by a cart or an order, so it cannot be deleted. Edit its description instead.	هذا العنوان مستخدم في سلة أو طلب، فلا يمكن حذفه. عدّل وصفه بدلًا من ذلك.
+This business does not deliver to your active address. Change your active address or choose another business.	هذا المتجر لا يوصّل لعنوانك النشط. غيّر العنوان أو اختر متجرًا آخر.
+This business does not serve the active address. Change the address or choose a business in the same zone.	هذا المتجر لا يخدم العنوان النشط. غيّر العنوان أو اختر متجرًا في نفس المنطقة.
+This business is no longer waiting for approval. Another admin may have reviewed it. Refresh the list.	هذا المتجر لم يعد في انتظار الموافقة. ربما راجعه مسؤول آخر. حدّث القائمة.
+This business is not suspended anymore. Refresh the page.	هذا المتجر لم يعد موقوفًا. حدّث الصفحة.
+This business no longer exists. Refresh the list.	هذا المتجر لم يعد موجودًا. حدّث القائمة.
+This card is already saved.	هذه البطاقة محفوظة بالفعل.
+This cart can no longer be changed. Check your active address.	لا يمكن تعديل هذه السلة الآن. راجع عنوانك النشط.
+This cart is no longer active for your current address. Refresh the cart.	هذه السلة لم تعد نشطة لعنوانك الحالي. حدّث السلة.
+This count leaves too little room for returns from pending orders. Enter a lower quantity.	هذا العدد لا يترك مساحة كافية لمرتجعات الطلبات المعلقة. أدخل كمية أقل.
+This customer is already blacklisted.	هذا العميل محظور بالفعل.
+This customer is blacklisted, so they cannot receive vouchers. Lift the blacklist first.	هذا العميل محظور، فلا يمكنه استلام قسائم. ارفع الحظر أولًا.
+This customer is not blacklisted anymore. Refresh the page.	هذا العميل لم يعد محظورًا. حدّث الصفحة.
+This delivery already moved to another step. Refresh the page to see where it is now.	هذا التوصيل انتقل لمرحلة أخرى. حدّث الصفحة لمعرفة مكانه الآن.
+This delivery is not assigned to you.	هذا التوصيل غير مُسند إليك.
+This delivery no longer exists. Refresh the page.	هذا التوصيل لم يعد موجودًا. حدّث الصفحة.
+This item no longer exists. Refresh the page.	هذا العنصر لم يعد موجودًا. حدّث الصفحة.
+This order cannot be cancelled because a part of it was already picked up, or it is already cancelled.	لا يمكن إلغاء الطلب لأن جزءًا منه تم استلامه بالفعل، أو أنه ملغي.
+This order is no longer awaiting your acceptance.	هذا الطلب لم يعد في انتظار قبولك.
+This payment could not be made. Choose a valid card, Cash, or a wallet with enough balance.	تعذّر الدفع. اختر بطاقة صالحة أو الكاش أو محفظة برصيد كافٍ.
+This phone number is already saved for your business.	رقم الهاتف هذا محفوظ لمتجرك بالفعل.
+This product belongs to another business.	هذا المنتج يخص متجرًا آخر.
+This product is no longer in your cart. Refresh the cart.	هذا المنتج لم يعد في سلتك. حدّث السلة.
+This product or business is not available right now, or your active address changed. Refresh the business page.	هذا المنتج أو المتجر غير متاح الآن، أو تغيّر عنوانك النشط. حدّث صفحة المتجر.
+This promo code already exists. Choose another code.	كود الخصم هذا موجود بالفعل. اختر كودًا آخر.
+This record already exists. Choose different details.	هذا السجل موجود بالفعل. اختر بيانات مختلفة.
+This record’s current status prevents the action. Refresh the page and check its status.	حالة هذا السجل تمنع الإجراء. حدّث الصفحة وراجع حالته.
+This store is closed right now.	هذا المتجر مغلق الآن.
+This username or email is already used. Choose another one.	اسم المستخدم أو البريد مستخدم بالفعل. اختر غيره.
+This voucher has expired or is not valid. Choose another voucher or none.	هذه القسيمة منتهية أو غير صالحة. اختر قسيمة أخرى أو بدون قسيمة.
+Through	حتى
+Top rated	الأعلى تقييمًا
+Top riders for selected period	أفضل المندوبين في الفترة المختارة
+Top-selling products	المنتجات الأكثر مبيعًا
+Track active deliveries and revisit past orders.	تابع طلباتك الجارية وراجع طلباتك السابقة.
+Try a shorter name or choose a product category.	جرّب اسمًا أقصر أو اختر فئة منتج.
+Type	النوع
+Unit	الوحدة
+Units in stock	الوحدات في المخزون
+Units left	الوحدات المتبقية
+Units sold	الوحدات المباعة
+Update	تحديث
+Update business	تحديث المتجر
+Update fee	تحديث الرسوم
+Update stock	تحديث المخزون
+Use 12 to 128 characters. You stay signed in here and are signed out everywhere else.	استخدم من 12 إلى 128 حرفًا. هتفضل مسجّل هنا وهيتم تسجيل خروجك من أي مكان آخر.
+User directory	دليل المستخدمين
+Username	اسم المستخدم
+Vehicle type	نوع المركبة
+View order	عرض الطلب
+View store	عرض المتجر
+Voucher	قسيمة
+Voucher issued.	تم إصدار القسيمة.
+Waiting for a rider	في انتظار مندوب
+Wallet	المحفظة
+Wallet balance	رصيد المحفظة
+Website	الموقع الإلكتروني
+When	الوقت
+Write a headline and choose a rating from 1 to 5.	اكتب عنوانًا واختر تقييمًا من 1 إلى 5.
+Write the address and choose its zone.	اكتب العنوان واختر منطقته.
+Wrong username or password.	اسم المستخدم أو كلمة المرور غير صحيحة.
+Yes	نعم
+You already have a business that was not rejected, so you cannot register another one.	لديك متجر لم يُرفض، فلا يمكنك تسجيل متجر آخر.
+You already left feedback for this part of the order.	لقد قيّمت هذا الجزء من الطلب بالفعل.
+You already rated the rider for this part of the order.	لقد قيّمت المندوب لهذا الجزء من الطلب بالفعل.
+You can leave feedback only after this part is delivered.	تقدر تقيّم بعد توصيل هذا الجزء فقط.
+You can only delete your own addresses.	تقدر تحذف عناوينك فقط.
+You can only edit your own addresses.	تقدر تعدّل عناوينك فقط.
+You can only review businesses in your own zone.	تقدر تراجع المتاجر في منطقتك فقط.
+You can order at most 10 of one product.	الحد الأقصى 10 من المنتج الواحد.
+You can order at most 10 of one product. Lower the quantity.	الحد الأقصى 10 من المنتج الواحد. قلّل الكمية.
+You can rate the rider only after this part is delivered.	تقدر تقيّم المندوب بعد توصيل هذا الجزء فقط.
+You cannot reorder right now. Choose one of your own addresses, or contact support if your account is blacklisted.	لا يمكنك إعادة الطلب الآن. اختر أحد عناوينك، أو تواصل مع الدعم إذا كان حسابك محظورًا.
+You don’t have permission for this action. Check your account or select a record you manage.	ليست لديك صلاحية لهذا الإجراء. راجع حسابك أو اختر عنصرًا تديره.
+Your account is blacklisted, so you cannot check out. Contact support.	حسابك محظور، فلا يمكنك إتمام الطلب. تواصل مع الدعم.
+Your account is blacklisted, so you cannot create a cart. Contact support.	حسابك محظور، فلا يمكنك إنشاء سلة. تواصل مع الدعم.
+Your active address already has a cart. Open it from Cart.	عنوانك النشط له سلة بالفعل. افتحها من السلة.
+Your application was rejected. You can apply again.	تم رفض طلبك. تقدر تقدّم مرة أخرى.
+Your availability could not be changed. Refresh the page and try again.	تعذّر تغيير حالتك. حدّث الصفحة وحاول مرة أخرى.
+Your business is suspended, so its products cannot be changed until an admin reinstates it.	متجرك موقوف، فلا يمكن تعديل منتجاته حتى يعيد المسؤول تفعيله.
+Your business is suspended, so products cannot be reactivated until an admin reinstates it.	متجرك موقوف، فلا يمكن إعادة تفعيل المنتجات حتى يعيد المسؤول تفعيله.
+Your cart changed after you reviewed it. Check the new total and place the order again.	سلتك اتغيرت بعد المراجعة. راجع الإجمالي الجديد وأكّد الطلب مرة أخرى.
+Your cart is empty	سلتك فاضية
+Your cart is empty. Add products before checking out.	سلتك فاضية. أضف منتجات قبل إتمام الطلب.
+Your current password is wrong.	كلمة المرور الحالية غير صحيحة.
+Your earnings (EGP)	أرباحك (ج.م)
+Zone	المنطقة
+Zone Admin	مسؤول منطقة
+Zone Admin assigned.	تم تعيين مسؤول المنطقة.
+Zone created.	تم إنشاء المنطقة.
+Zone name	اسم المنطقة
+# Words used on their own or built into other text
+Customer	عميل
+Partner	شريك
+Rider	مندوب
+Admin	مسؤول
+Customers	العملاء
+Partners	الشركاء
+Riders	المندوبون
+Admins	المسؤولون
+Password	كلمة المرور
+Log in	تسجيل الدخول
+For businesses & riders	للمتاجر والمندوبين
+Your place in Dawra	مكانك في دورة
+Skip to content	تخطَّ إلى المحتوى
+Loading…	جارٍ التحميل…
+Orders changed.	الطلبات اتحدّثت.
+Refresh	تحديث
+Admin login	دخول المسؤول
+Customer login	دخول العميل
+Partner login	دخول الشريك
+Rider login	دخول المندوب
+Subtotal	المجموع الفرعي
+Delivery fee	رسوم التوصيل
+Discount	الخصم
+Total	الإجمالي
+Store accepted	المتجر قبل الطلب
+Rider assigned	تم تعيين مندوب
+Light	فاتح
+Dark	داكن
+Theme	المظهر
+Not found	غير موجود
+Access denied	غير مسموح
+Form expired	انتهت صلاحية النموذج
+Try again	حاول مرة أخرى
+My workspace	مساحة عملي
+Home	الرئيسية
+Admin activity · latest 25	نشاط المسؤولين · آخر 25
+Action	الإجراء
+Local delivery · Cairo	توصيل محلي · القاهرة
+Your neighborhood,	حيّك كله،
+delivered.	لحد بابك.
+From hot koshary to pharmacy essentials, get what you need from stores around the corner.	من الكشري السخن لاحتياجات الصيدلية، اطلب اللي محتاجه من المحلات اللي جنبك.
+Start shopping 	ابدأ التسوق 
+Order 	طلب 
+Total 	الإجمالي 
+stores	متاجر
+store	متجر
+products	منتجات
+product	منتج
+orders	طلبات
+items	منتجات
+minutes	دقيقة
+min	دقيقة
+Start shopping	ابدأ التسوق
+Main navigation	القائمة الرئيسية
+A Dawra courier rides through Cairo.	مندوب دورة على موتوسيكل في شوارع القاهرة.
+# Zones and categories from the demo data
+Maadi	المعادي
+Zamalek	الزمالك
+New Cairo	القاهرة الجديدة
+Heliopolis	مصر الجديدة
+Desserts	حلويات
+Grill	مشويات
+Hygiene	عناية شخصية
+Main Dishes	أطباق رئيسية
+Painkillers	مسكنات
+Pizza	بيتزا
+Sandwiches	ساندويتشات
+Soups	شوربة
+Sushi	سوشي
+Vitamins	فيتامينات
+# More interface text
+In Progress	جاري التنفيذ
+Recent orders	أحدث الطلبات
+Your vouchers	قسائمك
+Customer workspace	حسابي
+Partner workspace	لوحة الشريك
+Rider workspace	لوحة المندوب
+Admin workspace	لوحة المسؤول
+Already registered? Log in	عندك حساب؟ سجّل الدخول
+Rider registration	تسجيل مندوب
+Customer registration	تسجيل عميل
+Partner registration	تسجيل شريك
+Select an option	اختر
+Apply filters	تطبيق الفلاتر
+Area, availability & sorting	المنطقة والإتاحة والترتيب
+Delivering to	التوصيل إلى
+Offers only	العروض فقط
+Open now	مفتوح الآن
+What’s nearby?	إيه اللي قريب منك؟
+Delivering here	التوصيل هنا
+Edit address	تعديل العنوان
+Available products	المنتجات المتاحة
+Customer reviews	تقييمات العملاء
+← All stores	→ كل المتاجر
+16-digit card number	رقم البطاقة (16 رقمًا)
+Recommended products	منتجات مقترحة
+Saved products	المنتجات المحفوظة
+Saved stores	المتاجر المحفوظة
+Order history filters	فلاتر سجل الطلبات
+♡ Save product	♡ احفظ المنتج
+♥ Saved	♥ محفوظ
+New	جديد
+Card	بطاقة
+Visa	فيزا
+Mastercard	ماستركارد
+Blacklist this customer? They will lose access and pending orders may be cancelled.	حظر هذا العميل؟ سيفقد الوصول وقد تُلغى طلباته المعلقة.
+On this page	في هذه الصفحة
+Reject this application? The partner can apply again.	رفض هذا الطلب؟ يمكن للشريك التقديم مرة أخرى.
+Suspend this business? It will stop taking orders and pending order parts may be cancelled.	إيقاف هذا المتجر؟ سيتوقف عن استقبال الطلبات وقد تُلغى أجزاء الطلبات المعلقة.
+Try pizza or Nile Kitchen	جرّب بيتزا أو اسم متجر
+A business keeps at least one phone number. Leave Website empty and save to remove it.	يحتفظ المتجر برقم هاتف واحد على الأقل. اترك الموقع فارغًا واحفظ لحذفه.
+Blacklisted	محظور
+Customer feedback · all time	آراء العملاء · كل الوقت
+Customer ratings · all time	تقييمات العملاء · كل الوقت
+Delivered sales · all time	المبيعات المُسلّمة · كل الوقت
+EGP	ج.م
+Filter businesses	تصفية المتاجر
+Find users	ابحث عن مستخدمين
+Incoming orders	الطلبات الواردة
+No orders waiting for acceptance.	لا توجد طلبات في انتظار القبول.
+No records to show.	لا توجد بيانات للعرض.
+None	لا يوجد
+Pending business approvals	متاجر في انتظار الموافقة
+Platform health today	حالة المنصة اليوم
+Product details and promotion	تفاصيل المنتج والعروض
+Product revenue · excluding cancellations	إيرادات المنتجات · بدون الملغي
+Rider performance · all time	أداء المندوبين · كل الوقت
+Set the stock count after creating a product to list it in the store.	حدّد المخزون بعد إنشاء المنتج ليظهر في المتجر.
+Update reports	تحديث التقارير
+Zone comparison · order metrics for selected period	مقارنة المناطق · مؤشرات الطلبات للفترة المختارة
+Rider 	المندوب 
+Products 	المنتجات 
+Delivery 	التوصيل 
+Card 	بطاقة 
+Check the voucher: choose a customer, enter a promo code and an amount above 0 (a percentage must be between 1 and 100), and pick an expiry date that is not in the past.	راجع القسيمة: اختر عميلًا وأدخل كود خصم ومبلغًا أكبر من 0 (النسبة من 1 إلى 100) وتاريخ انتهاء لم يمر.
+Check the admin details: every field except the middle name is required, the phone must be 11 digits, and a Zone Admin needs a zone while a Super Admin has none.	راجع بيانات المسؤول: كل الحقول مطلوبة ما عدا الاسم الأوسط، والهاتف 11 رقمًا، ومسؤول المنطقة يحتاج منطقة بينما المسؤول العام بدون منطقة.
+Check the application: name, zone, hours, expected delivery minutes and the type details (cuisine and food category, or pharmacy type) are required, and a phone must be 11 digits.	راجع الطلب: الاسم والمنطقة والمواعيد ودقائق التوصيل المتوقعة وتفاصيل النوع (المطبخ وفئة الطعام أو نوع الصيدلية) مطلوبة، والهاتف 11 رقمًا.
+Enter a name, a category and a price above 0. If the product has a discount, the price must be at least twice the discount.	أدخل الاسم والفئة وسعرًا أكبر من 0. لو للمنتج خصم، لازم السعر يكون ضعف الخصم على الأقل.
+The discount must be between 0 and 50% of the price. Enter a smaller amount.	لازم الخصم يكون بين 0 و50% من السعر. أدخل مبلغًا أقل.
+Something in your cart changed: a product or business is unavailable, a business is closed now, the voucher was used, or your active address changed. Review the cart and try again.	فيه حاجة اتغيرت في سلتك: منتج أو متجر غير متاح، أو متجر مغلق الآن، أو القسيمة اتستخدمت، أو عنوانك النشط اتغير. راجع السلة وحاول مرة أخرى.
+The payment cannot be made. Choose a saved card that has not expired, pay Cash, or make sure your wallet balance covers the total.	تعذّر الدفع. اختر بطاقة محفوظة غير منتهية، أو ادفع كاش، أو تأكد أن رصيد محفظتك يغطي الإجمالي.

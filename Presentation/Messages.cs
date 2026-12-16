@@ -121,6 +121,10 @@ internal static class Messages
         [("favorite", -1)] = "This item no longer exists. Refresh the page.",
     };
 
+    // Every message, plus the generic one for each code (used by the translation test).
+    internal static IEnumerable<string> All =>
+        ByAction.Values.Concat(Enumerable.Range(-11, 11).Select(Html.CodeMessage)).Distinct();
+
     public static string For(string? about, int code) =>
         about is not null && ByAction.TryGetValue((about, code), out var message) ? message : Html.CodeMessage(code);
 }

@@ -25,30 +25,43 @@ public sealed class Html(IAntiforgery antiforgery)
 
     public IResult Page(HttpContext context, string title, string content, int status = 200)
     {
+        bool arabic = Localizer.IsArabic(context);
+        var back = Uri.EscapeDataString(context.Request.Path + context.Request.QueryString);
+        var theme = context.Request.Cookies["dawra.theme"] is "light" or "dark" ? context.Request.Cookies["dawra.theme"] : null;
+        var switches = "<div class='switches'>" +
+            (arabic ? $"<a class='lang' href='/lang/en?back={back}' lang='en' hreflang='en'>English</a>"
+                    : $"<a class='lang' href='/lang/ar?back={back}' lang='ar' hreflang='ar'>العربية</a>") +
+            $"<a class='theme-toggle' href='/theme/{(theme == "dark" ? "light" : "dark")}?back={back}' aria-label='{(theme == "dark" ? "Light" : "Dark")}'>" +
+            "<span aria-hidden='true'></span></a></div>";
         var navigation = context.User.Identity?.IsAuthenticated == true
             ? NavLink(context, "/home", context.User.IsInRole("Customer") ? "Account" : "Dashboard") + Flow.Navigation(context) + NavLink(context, "/account/password", "Password") + Post(context, "/logout", "", "Log out")
             : "<a href='/#roles'>For businesses &amp; riders</a><a class='nav-signin' href='/login/customer'>Log in</a>";
-        return Results.Content($$"""
+        var page = $$"""
         <!doctype html>
-        <html lang='en'>
+        <html lang='{{(arabic ? "ar" : "en")}}' dir='{{(arabic ? "rtl" : "ltr")}}'{{(theme is null ? "" : $" data-theme='{theme}'")}}>
         <head>
           <meta charset='utf-8'>
           <meta name='viewport' content='width=device-width, initial-scale=1'>
-          <title>{{Encode(title)}} · Dawra</title>
+          <meta name='color-scheme' content='light dark'>
+          <title>{{Encode(arabic ? Localizer.Text(context, title) : title)}} · {{(arabic ? "دورة" : "Dawra")}}</title>
           <link rel='icon' href='/images/dawra-icon.png' type='image/png'>
+          <link rel='preload' href='/fonts/cairo-{{(arabic ? "arabic" : "latin")}}.woff2' as='font' type='font/woff2' crossorigin>
           <link rel='stylesheet' href='/assets/style.css'>
           <link rel='stylesheet' href='/storefront.css'>
+          <link rel='stylesheet' href='/dawra.css'>
           <script src='/assets/app.js' defer></script>
         </head>
         <body data-page='{{Encode(context.Request.Path.Value)}}' data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'{{(IsLive(context, status) ? " data-live='/live'" : "")}}>
           <a class='skip' href='#content'>Skip to content</a>
-          <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='Dawra home'><span class='brand-mark' aria-hidden='true'>d</span>dawra</a>
-          <nav aria-label='Main navigation'>{{navigation}}</nav></div></header>
+          <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='{{(arabic ? "دورة، الصفحة الرئيسية" : "Dawra home")}}'><span class='brand-mark' aria-hidden='true'>{{(arabic ? "د" : "d")}}</span>{{(arabic ? "دورة" : "dawra")}}</a>
+          <nav aria-label='Main navigation'>{{navigation}}</nav>{{switches}}</div></header>
           <div class='progress' role='status' hidden>Loading…</div>
           <main id='content'>{{content}}</main>
+          <footer class='site-footer'><div class='footer-inner'><span>{{(arabic ? "دورة · توصيل محلي في القاهرة" : "Dawra · local delivery in Cairo")}}</span><span class='skyline' aria-hidden='true'></span></div></footer>
         </body>
         </html>
-        """, "text/html; charset=utf-8", statusCode: status);
+        """;
+        return Results.Content(arabic ? Localizer.Translate(page) : page, "text/html; charset=utf-8", statusCode: status);
     }
 
     // Pages that show orders refresh themselves when an order they show changes.
