@@ -39,7 +39,26 @@ public sealed class Database(IConfiguration settings)
         return rows;
     }
 
+    // SQL Server error 1205: this transaction was chosen as a deadlock victim and rolled back. It is safe to run again.
+    private const int Deadlock = 1205;
+    private const int Attempts = 3;
+
     public async Task<int> ExecuteAsync(string procedure, CancellationToken ct, params SqlParameter[] parameters)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await ExecuteOnceAsync(procedure, ct, parameters);
+            }
+            catch (SqlException error) when (error.Number == Deadlock && attempt < Attempts)
+            {
+                await Task.Delay(Random.Shared.Next(40, 120) * attempt, ct);
+            }
+        }
+    }
+
+    private async Task<int> ExecuteOnceAsync(string procedure, CancellationToken ct, SqlParameter[] parameters)
     {
         await using var connection = await OpenAsync(ct);
         // Procedures use zero for success. Disposal also rolls back on cancellation or failure.
@@ -48,11 +67,19 @@ public sealed class Database(IConfiguration settings)
         command.Parameters.AddRange(parameters);
         var result = command.Parameters.Add("@return_value", SqlDbType.Int);
         result.Direction = ParameterDirection.ReturnValue;
-        await command.ExecuteNonQueryAsync(ct);
-        int code = (int)result.Value;
-        if (code == 0) await transaction.CommitAsync(ct);
-        else await transaction.RollbackAsync(ct);
-        return code;
+        try
+        {
+            await command.ExecuteNonQueryAsync(ct);
+            int code = (int)result.Value;
+            if (code == 0) await transaction.CommitAsync(ct);
+            else await transaction.RollbackAsync(ct);
+            return code;
+        }
+        finally
+        {
+            // Free the parameters so a retry can attach them to a new command.
+            command.Parameters.Clear();
+        }
     }
 
     public static SqlParameter Text(string name, string? value, int size, bool fixedLength = false) =>

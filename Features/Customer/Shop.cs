@@ -156,11 +156,24 @@ public static partial class Shop
         </article>
         """;
 
+    private static string QuantityControls(HttpContext ctx, Html html, Row row)
+    {
+        int quantity = row.Number("quantity"), product = row.Number("product_id");
+        var name = row.Text("product_name");
+        string Step(int to, string label, string aria) =>
+            html.Post(ctx, "/shop/cart", Hidden("action", "set") + Hidden("product_id", product) + Hidden("quantity", to), label,
+                ariaLabel: aria, formClass: "qty-step");
+        return "<div class='qty' role='group' aria-label='" + Encode("Quantity of " + name) + "'>" +
+            Step(quantity - 1, "−", quantity == 1 ? $"Remove {name}" : $"One less {name}") +
+            $"<output aria-live='polite'>{quantity}</output>" +
+            (quantity < 10 ? Step(quantity + 1, "+", $"One more {name}") : "") + "</div>";
+    }
+
     private static async Task<IResult> Cart(HttpContext ctx, Html html, Database db)
     {
         var ct = ctx.RequestAborted;
         var content = Heading("Customer", "My cart", "Review your items and choose how to pay.") +
-            Message(ctx, ("created", "Cart created."), ("added", "Product added to your cart."), ("removed", "Product removed."),
+            Message(ctx, ("created", "Cart created."), ("added", "Product added to your cart."), ("removed", "Product removed."), ("updated", "Quantity updated."),
                 ("changed", "The cart changed. Review the new total before placing the order."),
             ("reordered", "The available items of that order were copied into a new cart for the address you chose, and it is now your active address. Review them before checking out."));
         if (Profile(ctx).Number("active_address_id") == 0)
@@ -169,7 +182,8 @@ public static partial class Shop
         var items = await db.QueryAsync("SELECT * FROM dbo.h_CartItems(@cart) ORDER BY business_name, product_name", ct, Int("@cart", cart));
         if (items.Count == 0) return html.Page(ctx, "My cart", content + Panel("Your cart is empty", Link("/shop", "Find products", "button")));
         content += "<div class='checkout'><div>" + string.Concat(items.Select(row =>
-            CartLine(row, html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item"))));
+            CartLine(row, QuantityControls(ctx, html, row) +
+                html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item"))));
         content += $"<div class='sum'>Subtotal <strong>{EGP(items.Sum(row => Number(row, "line_total")))}</strong></div>" +
             Link("/shop", "Continue shopping", "text-link") + "</div><div>";
         var cards = await MyCards(ctx, db);
@@ -193,6 +207,11 @@ public static partial class Shop
         if (!Positive(form.Field("product_id"), out int product)) return Done("/shop/cart", -1, "added", action == "remove" ? "removed" : "added-item");
         if (action == "remove" && cart > 0)
             return Done("/shop/cart", await db.ExecuteAsync("dbo.Remove_From_Cart", ct, Int("@cart_id", cart), Int("@product_id", product)), "removed");
+        if (action == "set" && cart > 0)
+            return !int.TryParse(form.Field("quantity"), out int wanted) || wanted is < 0 or > 10
+                ? Done("/shop/cart", -1, "updated")
+                : Done("/shop/cart", await db.ExecuteAsync("dbo.Set_Cart_Quantity", ct, Int("@cart_id", cart), Int("@product_id", product),
+                    Int("@quantity", wanted)), wanted == 0 ? "removed" : "updated");
         if (action != "add" || !Positive(form.Field("quantity"), out int quantity) || quantity > 10 || !form.Size("notes", 255, true))
             return Done("/shop/cart", -1, "added", "added-item");
         if (cart == 0)
@@ -215,7 +234,7 @@ public static partial class Shop
         var saved = await MyCards(ctx, db);
         var fields = Input("Cardholder name", "holder", 100) +
             Input("16-digit card number", "number", 16, "password", extra: "inputmode='numeric' pattern='[0-9]{16}' autocomplete='off'") +
-            Input("Expiration date", "expires", type: "date", extra: $"min='{DateTime.Today:yyyy-MM-dd}'");
+            Input("Expiration date", "expires", type: "date", extra: $"min='{Clock.Today:yyyy-MM-dd}'");
         return html.Page(ctx, "Saved cards", Heading("Customer", "Saved cards", "Dawra keeps only the brand and last four digits of a card, never the full number.") +
             Message(ctx, ("saved", "Card saved.")) + Table("My cards", saved, ("card_holder_name", "Cardholder"), ("brand", "Brand"), ("last_four_digits", "Last four digits"),
                 ("expiration_date", "Expires")) + Panel("Add a card", html.Post(ctx, "/shop/cards", fields, "Save card")));

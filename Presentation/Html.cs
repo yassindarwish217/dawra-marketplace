@@ -11,13 +11,16 @@ public sealed class Html(IAntiforgery antiforgery)
 
     public static string Encode(object? value) => WebUtility.HtmlEncode(Convert.ToString(value, CultureInfo.InvariantCulture) ?? "");
 
-    public string Post(HttpContext context, string action, string fields, string label, string? confirm = null)
+    public string Post(HttpContext context, string action, string fields, string label, string? confirm = null,
+        string? ariaLabel = null, string? formClass = null)
     {
         var token = antiforgery.GetAndStoreTokens(context);
         var confirmation = confirm is null ? "" : $" data-confirm='{Encode(confirm)}'";
-        return $"<form method='post' action='{Encode(action)}'{confirmation}>" +
+        var css = formClass is null ? "" : $" class='{Encode(formClass)}'";
+        var aria = ariaLabel is null ? "" : $" aria-label='{Encode(ariaLabel)}'";
+        return $"<form method='post' action='{Encode(action)}'{css}{confirmation}>" +
             Hidden(token.FormFieldName, token.RequestToken) + fields +
-            $"<button type='submit'>{Encode(label)}</button></form>";
+            $"<button type='submit'{aria}>{Encode(label)}</button></form>";
     }
 
     public IResult Page(HttpContext context, string title, string content, int status = 200)

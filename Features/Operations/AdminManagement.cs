@@ -80,7 +80,7 @@ internal static class AdminManagement
                 Select("Business", "business", active.Select(r => (r.Text("business_id"), $"{r.Text("business_name")} · {r.Text("zone_name")}"))) +
                 Input("Reason", "reason", 255), "Suspend business", "Suspend this business? It will stop taking orders and pending order parts may be cancelled.")) +
             Panel("Issue a voucher", Form("issue", Select("Customer", "customer", customerOptions) + Input("Promo code", "promo", 30) +
-                Pick("Discount type", "discount_type", "Fixed amount", "Percentage") + AmountInput("Discount amount") + Input("Expiry date", "expiry", type: "date", extra: $"min='{DateTime.Today:yyyy-MM-dd}'"), "Issue voucher")) +
+                Pick("Discount type", "discount_type", "Fixed amount", "Percentage") + AmountInput("Discount amount") + Input("Expiry date", "expiry", type: "date", extra: $"min='{Clock.Today:yyyy-MM-dd}'"), "Issue voucher")) +
             Table("Active vouchers", vouchers, ("promo_code", "Code"), ("customer_name", "Customer"), ("amount", "Amount"), ("unit", "Unit"), ("expiry_date", "Expiry")) +
             Panel("Blacklist a customer", Form("blacklist", Select("Customer", "customer", customerOptions) + Input("Reason", "reason", 255),
                 "Blacklist customer", "Blacklist this customer? They will lose access and pending orders may be cancelled.")) +
@@ -152,7 +152,7 @@ internal static class AdminManagement
         var password = f["password"].ToString();
         if (!f.Size("first", 30) || !f.Size("middle", 30, true) || !f.Size("last", 30) || !f.Size("username", 30) ||
             !AccountAccess.ValidNewPassword(password) || !f.Size("email", 100) || !System.Net.Mail.MailAddress.TryCreate(email, out var address) || address.Address != email ||
-            phone.Length != 11 || !phone.All(char.IsAsciiDigit) || !IsoDate(f.Field("dob"), out var dob) || dob > DateOnly.FromDateTime(DateTime.Today) ||
+            phone.Length != 11 || !phone.All(char.IsAsciiDigit) || !IsoDate(f.Field("dob"), out var dob) || dob > Clock.Today ||
             role is not ("Super Admin" or "Zone Admin") || (role == "Zone Admin" ? zone <= 0 : f.Field("zone").Length > 0)) return -1;
         return await db.ExecuteAsync("dbo.Create_Admin", c.RequestAborted, Text("@first_name", f.Field("first"), 30),
             Text("@middle_name", f.Field("middle"), 30), Text("@last_name", f.Field("last"), 30), Text("@username", f.Field("username"), 30),

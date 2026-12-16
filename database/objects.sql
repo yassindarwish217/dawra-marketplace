@@ -526,58 +526,20 @@ BEGIN
     where business_id = @business_id;
     update Product set is_available = 0 where business_id = @business_id;
 
-    update Customer
-    set wallet_balance = wallet_balance +
-        (select isnull(sum(CASE WHEN s.total_price + s.delivery_fee < p.amount - p.refunded_amount
-                                THEN s.total_price + s.delivery_fee
-                                ELSE p.amount - p.refunded_amount END), 0)
-         from SubOrder s
-         inner join Payment p on p.order_id = s.order_id
-         inner join Orders o on o.order_id = s.order_id
-         inner join Cart c on c.cart_id = o.cart_id
-         where s.business_id = @business_id and s.status in ('Placed', 'Accepted', 'Assigned')
-           and p.method <> 'Cash' and c.customer_id = Customer.customer_id)
-    where customer_id in (select c.customer_id
-                          from SubOrder s
-                          inner join Orders o on o.order_id = s.order_id
-                          inner join Cart c on c.cart_id = o.cart_id
-                          where s.business_id = @business_id and s.status in ('Placed', 'Accepted', 'Assigned'));
+    -- Cancel and refund every open part of this store's orders through the one shared cancellation path.
+    DECLARE @part INT;
+    DECLARE parts CURSOR LOCAL FAST_FORWARD FOR
+        select suborder_id from SubOrder where business_id = @business_id and status in ('Placed', 'Accepted', 'Assigned');
+    OPEN parts;
+    FETCH NEXT FROM parts INTO @part;
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        EXEC h_CancelSubOrder @part;
+        FETCH NEXT FROM parts INTO @part;
+    END;
+    CLOSE parts;
+    DEALLOCATE parts;
 
-    update Payment
-    set refunded_amount = refunded_amount +
-        (select CASE WHEN s.total_price + s.delivery_fee < Payment.amount - Payment.refunded_amount
-                     THEN s.total_price + s.delivery_fee
-                     ELSE Payment.amount - Payment.refunded_amount END
-         from SubOrder s
-         where s.order_id = Payment.order_id and s.business_id = @business_id
-           and s.status in ('Placed', 'Accepted', 'Assigned'))
-    where order_id in (select order_id from SubOrder
-                       where business_id = @business_id and status in ('Placed', 'Accepted', 'Assigned'));
-
-    update SubOrder set status = 'Cancelled'
-    where business_id = @business_id and status in ('Placed', 'Accepted', 'Assigned');
-
-    update Orders
-    set status = CASE
-        WHEN not exists (select 1 from SubOrder s where s.order_id = Orders.order_id and s.status <> 'Cancelled')
-            THEN 'Cancelled'
-        WHEN not exists (select 1 from SubOrder s where s.order_id = Orders.order_id
-                         and s.status not in ('Cancelled', 'Delivered'))
-            THEN 'Delivered'
-        WHEN exists (select 1 from SubOrder s where s.order_id = Orders.order_id
-                     and s.status in ('Picked Up', 'Delivered'))
-            THEN 'In Progress'
-        ELSE 'Placed'
-    END
-    where order_id in (select order_id from SubOrder where business_id = @business_id);
-
-    update Voucher set status = 'Unused'
-    where voucher_id in (select voucher_id from Orders
-                         where status = 'Cancelled' and voucher_id is not null
-                           and order_id in (select order_id from SubOrder where business_id = @business_id));
-    update Orders set voucher_id = null
-    where status = 'Cancelled' and voucher_id is not null
-      and order_id in (select order_id from SubOrder where business_id = @business_id);
     RETURN 0;
 END;
 GO
@@ -674,44 +636,21 @@ begin
     update Users set account_status = 'Blacklisted', session_key = NEWID() where user_id = @customer_id;
     insert into Blacklist (customer_id, admin_id, reason) values (@customer_id, @admin_id, @reason);
 
-    update Customer
-    set wallet_balance = wallet_balance +
-        (select isnull(sum(p.amount - p.refunded_amount), 0)
-         from Payment p
-         inner join Orders o on o.order_id = p.order_id
-         inner join Cart c on c.cart_id = o.cart_id
-         where c.customer_id = @customer_id and p.method <> 'Cash'
-           and o.status <> 'Cancelled'
-           and not exists (select 1 from SubOrder s where s.order_id = o.order_id
-                           and s.status in ('Picked Up', 'Delivered')))
-    where customer_id = @customer_id;
-
-    update Payment set refunded_amount = amount
-    where order_id in (select o.order_id
-                       from Orders o inner join Cart c on c.cart_id = o.cart_id
-                       where c.customer_id = @customer_id and o.status <> 'Cancelled'
-                         and not exists (select 1 from SubOrder s where s.order_id = o.order_id
-                                         and s.status in ('Picked Up', 'Delivered')));
-
-    update SubOrder set status = 'Cancelled'
-    where status in ('Placed', 'Accepted', 'Assigned')
-      and order_id in (select o.order_id
-                       from Orders o inner join Cart c on c.cart_id = o.cart_id
-                       where c.customer_id = @customer_id and o.status <> 'Cancelled'
-                         and not exists (select 1 from SubOrder s where s.order_id = o.order_id
-                                         and s.status in ('Picked Up', 'Delivered')));
-
-    update Voucher set status = 'Unused'
-    where voucher_id in (select o.voucher_id
-                         from Orders o inner join Cart c on c.cart_id = o.cart_id
-                         where c.customer_id = @customer_id and o.status <> 'Cancelled'
-                           and not exists (select 1 from SubOrder s where s.order_id = o.order_id
-                                           and s.status <> 'Cancelled'));
-    update Orders set status = 'Cancelled', voucher_id = null
-    where status <> 'Cancelled'
-      and cart_id in (select cart_id from Cart where customer_id = @customer_id)
-      and not exists (select 1 from SubOrder s where s.order_id = Orders.order_id
-                      and s.status <> 'Cancelled');
+    -- Cancel and refund every order that has not left a store yet, through the shared cancellation path.
+    DECLARE @order INT;
+    DECLARE open_orders CURSOR LOCAL FAST_FORWARD FOR
+        select o.order_id from Orders o inner join Cart c on c.cart_id = o.cart_id
+        where c.customer_id = @customer_id and o.status <> 'Cancelled'
+          and not exists (select 1 from SubOrder s where s.order_id = o.order_id and s.status in ('Picked Up', 'Delivered'));
+    OPEN open_orders;
+    FETCH NEXT FROM open_orders INTO @order;
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        EXEC h_CancelOrder @order;
+        FETCH NEXT FROM open_orders INTO @order;
+    END;
+    CLOSE open_orders;
+    DEALLOCATE open_orders;
 
     delete from Voucher where customer_id = @customer_id and status = 'Unused';
     return 0;
@@ -882,11 +821,22 @@ begin
     update Business
     set opening_hour = isnull(@opening_hour, opening_hour),
         closing_hour = isnull(@closing_hour, closing_hour),
-        link_website = isnull(@link_website, link_website)
+        link_website = @link_website  -- an empty website field clears it
     where business_id = @business_id;
     if @phone is not null insert into Business_Phone (business_id, phone) values (@business_id, @phone);
     return 0;
 end;
+GO
+
+-- Remove_Business_Phone: a business always keeps at least one phone number.
+CREATE OR ALTER PROCEDURE Remove_Business_Phone @business_id INT, @phone CHAR(11)
+as
+BEGIN
+    IF not exists (select 1 from Business_Phone where business_id = @business_id and phone = @phone) RETURN -1;
+    IF (select count(*) from Business_Phone where business_id = @business_id) <= 1 RETURN -4;
+    delete from Business_Phone where business_id = @business_id and phone = @phone;
+    RETURN 0;
+END;
 GO
 
 -- Upsert_Product
@@ -1152,6 +1102,32 @@ BEGIN
     IF not exists (select 1 from CartItem where cart_id = @cart_id and product_id = @product_id) RETURN -1;
 
     delete from CartItem where cart_id = @cart_id and product_id = @product_id;
+    RETURN 0;
+END;
+GO
+
+-- Set_Cart_Quantity: set one cart line to an exact quantity (0 removes it).
+CREATE OR ALTER PROCEDURE Set_Cart_Quantity @cart_id INT, @product_id INT, @quantity INT
+as
+BEGIN
+    DECLARE @cstatus NVARCHAR(20), @customer_id INT, @address_id INT, @available BIT, @bstatus NVARCHAR(20);
+    select @cstatus = status, @customer_id = customer_id, @address_id = address_id
+    from Cart where cart_id = @cart_id;
+    IF @customer_id is null or @quantity is null or @quantity < 0 RETURN -1;
+    IF @quantity > 10 RETURN -6;
+    IF @cstatus <> 'Active' RETURN -4;
+    IF isnull(dbo.h_ActiveAddress(@customer_id), 0) <> @address_id RETURN -4;
+    IF not exists (select 1 from CartItem where cart_id = @cart_id and product_id = @product_id) RETURN -1;
+    IF @quantity = 0
+    BEGIN
+        delete from CartItem where cart_id = @cart_id and product_id = @product_id;
+        RETURN 0;
+    END;
+    select @available = p.is_available, @bstatus = b.status
+    from Product p join Business b on b.business_id = p.business_id where p.product_id = @product_id;
+    IF @available = 0 or @bstatus <> 'Active' RETURN -4;
+    IF @quantity > (SELECT stock FROM Product WHERE product_id = @product_id) RETURN -7;
+    update CartItem set quantity = @quantity where cart_id = @cart_id and product_id = @product_id;
     RETURN 0;
 END;
 GO

@@ -31,7 +31,7 @@ internal static class Reports
     {
         public static Period? Read(HttpContext c)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = Clock.Today;
             var q = c.Request.Query;
             if (!IsoDate(q.ContainsKey("from") ? q["from"].ToString() : today.AddDays(-29).ToString("yyyy-MM-dd"), out var from) ||
                 !IsoDate(q.ContainsKey("to") ? q["to"].ToString() : today.ToString("yyyy-MM-dd"), out var to) || from > to ||
