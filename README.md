@@ -1,6 +1,6 @@
 # Dawra
 
-A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**. Customers can combine restaurant and pharmacy items in one checkout. Each store accepts its own portion, and riders deliver the portions independently.
+A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**. Customers can combine restaurant and pharmacy items in one checkout. Each store accepts its own portion, and riders deliver the portions independently. The whole interface works in English and Arabic (right to left), in light and dark themes, and runs anywhere with `docker compose up`.
 
 [Run locally](#run-locally) · [Try an order](#try-an-order) · [Architecture](#architecture) · [Database design](#database-design) · [Tests](#tests)
 
@@ -10,14 +10,23 @@ A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**.
 
 | Role | Features |
 | --- | --- |
-| Customer | Search and filter by area, category, availability or promotion. Save favorites and addresses, apply vouchers, track deliveries, reorder and review purchases. |
-| Partner | Manage a store, adjust stock and discounts, accept orders and inspect sales by product. |
-| Rider | Set availability, record pickup and delivery, and check earnings and delivery history. |
-| Admin | Review businesses, issue vouchers, manage access and monitor orders. Zone admins have a narrower scope than super admins. |
+| Customer | Search and filter by area, category, availability or promotion. Save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
+| Partner | A kitchen board with New, Preparing, Rider coming and On the way columns, ticket timers and late-order warnings. Manage stock, discounts, phones and website, and inspect sales by product. |
+| Rider | A phone-first screen: one switch to go online, today's numbers and a job card per delivery with the store-to-door route. Deliveries arrive by themselves while online. |
+| Admin | A Cairo zone health map, business approvals, vouchers, customer access, an activity log of admin actions, and reports. Zone admins have a narrower scope than super admins. |
+
+### How orders move
+
+1. Checkout never waits for a rider. Each store accepts its part, which then waits as *Preparing*.
+2. A rider is assigned as soon as one in the zone is free (at most three live deliveries each): when a store accepts, when a rider goes online, when a rider finishes a delivery, and every 15 seconds in the background.
+3. Parts no store accepts within 20 minutes are cancelled and refunded automatically.
+4. Every status change is recorded in `dbo.OrderEvent`; open pages refresh live through server-sent events.
+
+Settings live in `appsettings.json` (`Orders:DispatchSeconds`, `Orders:AutoCancelMinutes`, `Orders:BackgroundWork`, `Database:AutoMigrate`, `Database:SeedDemoData`).
 
 ## Screenshots
 
-The following captures show the running application in Microsoft Edge with synthetic data. The delivered order and inventory reflect activity after setup.
+The following captures show version 1 of the interface with synthetic data; the current version uses the dusk design and the Arabic switch. The delivered order and inventory reflect activity after setup.
 
 ![Customer browsing restaurants and a pharmacy in Maadi with prices and delivery estimates](docs/screenshots/browse.jpg)
 
@@ -79,6 +88,9 @@ flowchart LR
     Web --> Auth["Account and session checks"]
     Web --> UI["HTML and assets"]
     Web --> DB["Database.cs"]
+    Worker["Order worker"] --> DB
+    Web --> Live["/live events"]
+    Live --> DB
     Auth --> DB
     DB --> SQL[("SQL Server")]
 ```
@@ -88,8 +100,10 @@ flowchart LR
 | [Program.cs](Program.cs) and [Accounts](Features/Accounts) | Dependency injection, cookie authentication, ASP.NET Core Identity password hashing, session revalidation, antiforgery and request limits |
 | [Customer](Features/Customer) | Storefront, signed checkout quotes, order history and feedback |
 | [Operations](Features/Operations) | Workspaces, business management, admin controls and reports |
-| [Presentation](Presentation) and [wwwroot](wwwroot) | Shared page components, messages, styles and local imagery |
-| [Database.cs](Infrastructure/Database.cs) | Connection lifetime, typed parameters and serializable transactions for stored procedure writes |
+| [Platform](Features/Platform) | Background dispatch and auto-cancel, live page updates, `/health`, password change, the read-only `/api/v1` and language and theme switches |
+| [Presentation](Presentation) and [wwwroot](wwwroot) | Shared page components, messages, the Arabic translator ([Localizer.cs](Presentation/Localizer.cs) with [ar.tsv](Localization/ar.tsv)), the [dusk design layer](wwwroot/dawra.css) and self-hosted fonts |
+| [Database.cs](Infrastructure/Database.cs) | Connection lifetime, typed parameters, serializable transactions with deadlock retry, and the admin audit log |
+| [DatabaseSetup.cs](Infrastructure/DatabaseSetup.cs) | Creates, seeds and upgrades the database at startup: baseline, numbered [migrations](database/migrations), then [objects.sql](database/objects.sql) |
 
 ## Database design
 
