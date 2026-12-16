@@ -12,6 +12,10 @@ public static class Accounts
         !string.IsNullOrEmpty(path) && path.Length <= 512 && path[0] == '/' &&
         (path.Length == 1 || (path[1] != '/' && path[1] != '\\')) && !path.Any(char.IsControl) ? path : null;
 
+    public static string Clean(string value) =>
+        new string(value.Where(c => c is not ('\u200B' or '\u200C' or '\u200D' or '\u200E' or '\u200F' or '\u061C' or '\uFEFF')
+            && c is not (>= '\u202A' and <= '\u202E') && c is not (>= '\u2066' and <= '\u2069')).ToArray()).Trim();
+
     private static string ReturnQuery(string? path) =>
         LocalReturn(path) is { } local ? "?returnUrl=" + Uri.EscapeDataString(local) : "";
 
@@ -77,8 +81,8 @@ public static class Accounts
     {
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
         var back = LocalReturn(returnUrl) is { } local ? $"<input type='hidden' name='returnUrl' value='{Encode(local)}'>" : "";
-        var fields = back + Input("Username", "username", 30, extra: "autocomplete='username'") +
-            Input("Password", "password", AccountAccess.PasswordLimit, "password", extra: "autocomplete='current-password'");
+        var fields = back + Input("Username", "username", 30, extra: "autocomplete='username' dir='ltr' autocapitalize='none' spellcheck='false'") +
+            Input("Password", "password", AccountAccess.PasswordLimit, "password", extra: "autocomplete='current-password' dir='ltr'");
         var form = html.Post(context, $"/login/{role}", fields, "Log in");
         var register = role == "Admin" ? "" : Link($"/register/{role}", "Create an account");
         return html.Page(context, $"{role} login", "<section class='auth panel'>" +
@@ -92,13 +96,17 @@ public static class Accounts
         if (Role(role) is not { } selected) return Results.NotFound();
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
-        var username = form["username"].ToString().Trim();
-        var password = form["password"].ToString();
+        // Text copied from a right-to-left page can carry invisible direction marks and spaces; remove them.
+        var username = Clean(form["username"].ToString());
+        var typed = form["password"].ToString();
+        var password = typed;
         var returnUrl = LocalReturn(form["returnUrl"]);
         if (username.Length is < 1 or > 30 || password.Length is < 1 or > AccountAccess.PasswordLimit)
             return Login(context, html, selected, "Enter your username and password.", status: 400, returnUrl: returnUrl);
         if (!database.IsConfigured) return Login(context, html, selected, "The database connection has not been configured.", status: 503, returnUrl: returnUrl);
         var principal = await access.AuthenticateAsync(username, password, selected, context.RequestAborted);
+        if (principal is null && Clean(typed) is { Length: > 0 } cleaned && cleaned != typed)
+            principal = await access.AuthenticateAsync(username, cleaned, selected, context.RequestAborted);
         if (principal is null)
             return Login(context, html, selected, "Wrong username or password.", status: 401, returnUrl: returnUrl);
         await context.SignInAsync(principal);

@@ -266,3 +266,10 @@ body[data-role] { --accent: var(--lantern-soft); }
 [data-theme='dark'] { --nile: #4fb3ae; --brick: #f08a6f; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --nile: #4fb3ae; --brick: #f08a6f; } }
 [data-theme='dark'] .zone-count { fill: var(--night); }
+
+/* Sign-in pages: no box around the heading */
+.auth .page-heading { border: 0; background: none; padding: 0; box-shadow: none; }
+/* Role cards lift a little on hover */
+.role-card { transition: transform .2s ease, box-shadow .2s ease; }
+.role-card:hover, .role-card:focus-within { transform: translateY(-6px); box-shadow: 0 14px 34px rgba(20,33,61,.14); }
+@media (prefers-reduced-motion: reduce) { .role-card { transition: none; } .role-card:hover, .role-card:focus-within { transform: none; } }

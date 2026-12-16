@@ -183,3 +183,13 @@ public class SqlBackendTests
         Assert.Contains(timeline, e => e.Text("status") == "Placed");
     }
 }
+
+public class CredentialCleanupTests
+{
+    [Theory]
+    [InlineData("‏customer_demo‎ ", "customer_demo")]
+    [InlineData(" DawraDemo123!‬", "DawraDemo123!")]
+    [InlineData("⁧rider_demo⁩", "rider_demo")]
+    public void PastedCredentialsLoseInvisibleMarks(string pasted, string expected) =>
+        Assert.Equal(expected, Accounts.Clean(pasted));
+}
