@@ -4,10 +4,14 @@
     <Nullable>enable</Nullable>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>dawra-marketplace</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Dawra.Tests" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.5" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="database/**/*.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -13,3 +13,4 @@ TestResults/
 *.ldf
 *.bak
 database/local/
+!.env.example

@@ -29,22 +29,28 @@ The following captures show the running application in Microsoft Edge with synth
 
 ## Run locally
 
-Use Windows, Git, the .NET 10 SDK, Windows PowerShell and a running SQL Server Express instance named `SQLEXPRESS`. Your Windows account needs permission to create a database. Run these commands in PowerShell.
+### With Docker (Mac, Windows or Linux)
 
-```powershell
-git clone https://github.com/yassindarwish217/dawra-marketplace.git
-cd dawra-marketplace
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1 -Database DawraDemo
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), then from the repository root:
+
+```bash
+cp .env.example .env    # then choose your own SQL Server password in .env
+docker compose up --build
 ```
 
-Wait for the installer to finish successfully. It creates a new database and installs the [schema](database/schema.sql), [seed](database/demo-data.sql) and [category view](database/product-categories.sql) in one transaction after database creation. Existing database names are refused. If setup fails after creation, an empty database may remain. Use a fresh name and update the connection string to match.
+Open [Dawra](http://127.0.0.1:5089/). The first start creates the `DawraDemo` database, installs the schema and the demo data, and applies every migration in [database/migrations](database/migrations). Later starts keep your data and only apply new migrations. Stop with `docker compose stop`; `docker compose down -v` also deletes the database.
 
-```powershell
-$env:ConnectionStrings__Marketplace = 'Server=.\SQLEXPRESS;Database=DawraDemo;Integrated Security=True;TrustServerCertificate=True'
+### With the .NET SDK and your own SQL Server
+
+Point the app at any SQL Server. It creates the database if it is missing:
+
+```bash
+export ConnectionStrings__Marketplace='Server=127.0.0.1,1433;Database=DawraDemo;User Id=sa;Password=<your password>;TrustServerCertificate=True'
+export Database__SeedDemoData=true
 dotnet run --project Marketplace.csproj --urls http://127.0.0.1:5089
 ```
 
-Open [Dawra](http://127.0.0.1:5089/) on the same computer. On later runs, use only the second block from the repository root. For another SQL instance, pass `-Server` to the installer and change `Server` in both connection strings.
+You can also keep the connection string in user secrets (`dotnet user-secrets set ConnectionStrings:Marketplace '...'`). On Windows with SQL Server Express, `scripts/Initialize-Dawra.ps1 -Database DawraDemo` sets up the database with your Windows login.
 
 ### Demo accounts
 
@@ -112,23 +118,20 @@ erDiagram
 
 ## Tests
 
-From the repository root, build the application and run the validation tests without SQL Server.
-
-```powershell
-dotnet build Marketplace.csproj -c Release
-dotnet test tests/Dawra.Tests.csproj -c Release --filter FullyQualifiedName~ValidationTests
-```
-
-For the complete [xUnit suite](tests/WorkflowTests.cs), create a **separate, disposable** database with an unused name beginning with `DawraQA_`. The tests create accounts and leave order history behind. The application database is never selected automatically.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1 -Database DawraQA_Tests
-$env:DawraTestConnection = 'Server=.\SQLEXPRESS;Database=DawraQA_Tests;Integrated Security=True;TrustServerCertificate=True'
+```bash
 dotnet test tests/Dawra.Tests.csproj -c Release
 ```
 
-The full suite includes validation, all four role logins, session invalidation, [dispatch](scripts/Test-Acceptance.sql), [inventory](scripts/Test-Inventory.sql), stale quotes and concurrent checkout retries. [GitHub Actions](.github/workflows/build.yml) builds the app and runs the suite against a fresh SQL Server LocalDB instance on Windows.
+Without a database the SQL tests are skipped. To run them, create a **separate, disposable** database whose name starts with `DawraQA_` (the tests add accounts and orders), then point `DawraTestConnection` at it:
+
+```bash
+export DawraTestConnection='Server=127.0.0.1,1433;Database=DawraQA_Tests;User Id=sa;Password=<your password>;TrustServerCertificate=True'
+ConnectionStrings__Marketplace="$DawraTestConnection" Database__SeedDemoData=true dotnet run --project Marketplace.csproj -- --setup-only
+dotnet test tests/Dawra.Tests.csproj -c Release
+```
+
+[GitHub Actions](.github/workflows/build.yml) runs the same steps on Linux against SQL Server 2022 and builds the Docker image.
 
 ## Demo boundaries
 
-Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. The installer targets new databases and includes no upgrade migration. Listing images come from a bundled set mapped by name, with a fallback illustration for new products. Mobile captures use Edge device emulation.
+Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. Schema changes ship as numbered migrations, applied automatically at startup. Listing images come from a bundled set mapped by name, with a fallback illustration for new products. Mobile captures use Edge device emulation.

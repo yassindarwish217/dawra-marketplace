@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<Database>();
+builder.Services.AddSingleton<DatabaseSetup>();
 builder.Services.AddSingleton<Html>();
 builder.Services.AddScoped<IPasswordHasher<string>, PasswordHasher<string>>();
 builder.Services.AddScoped<AccountAccess>();
@@ -35,6 +36,10 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+// Create or upgrade the database before serving requests. `--setup-only` does this and exits (used by CI and Docker).
+if (app.Configuration.GetValue("Database:AutoMigrate", true) || args.Contains("--setup-only"))
+    await app.Services.GetRequiredService<DatabaseSetup>().RunAsync(CancellationToken.None);
+if (args.Contains("--setup-only")) return;
 app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";

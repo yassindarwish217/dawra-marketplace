@@ -1,0 +1,38 @@
+# One command runs Dawra on Mac, Windows or Linux:  docker compose up --build
+# Then open http://127.0.0.1:5089 and sign in with a demo account (password DawraDemo123!).
+# Copy .env.example to .env first and choose a SQL Server password.
+name: dawra
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DAWRA_SQL_PASSWORD:?Set DAWRA_SQL_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DAWRA_SQL_PORT:-1433}:1433"
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Marketplace: "Server=sql,1433;Database=${DAWRA_DATABASE:-DawraDemo};User Id=sa;Password=${DAWRA_SQL_PASSWORD};TrustServerCertificate=True"
+      Database__SeedDemoData: "true"
+    ports:
+      - "127.0.0.1:${DAWRA_APP_PORT:-5089}:8080"
+    restart: unless-stopped
+
+volumes:
+  sql-data:
