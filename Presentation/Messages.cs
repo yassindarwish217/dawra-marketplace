@@ -106,6 +106,7 @@ internal static class Messages
         [("checkout", -10)] = "Your cart changed after you reviewed it. Check the new total and place the order again.",
         [("checkout", -11)] = "The order exceeds the payment limit. Reduce the quantity or split the order.",
         [("checkout", -9)] = "Your cart is empty. Add products before checking out.",
+        [("checkout", -12)] = "Choose how you want to pay: Cash, Card or Wallet.",
 
         // Customer: orders
         [("cancelled", -4)] = "This order cannot be cancelled because a part of it was already picked up, or it is already cancelled.",

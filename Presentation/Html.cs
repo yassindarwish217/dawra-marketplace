@@ -42,7 +42,7 @@ public sealed class Html(IAntiforgery antiforgery)
         <head>
           <meta charset='utf-8'>
           <meta name='viewport' content='width=device-width, initial-scale=1'>
-          <meta name='color-scheme' content='light dark'>
+          <meta name='color-scheme' content='{{(theme == "dark" ? "dark" : "light")}}'>
           <title>{{Encode(arabic ? Localizer.Text(context, title) : title)}} · {{(arabic ? "دورة" : "Dawra")}}</title>
           <link rel='icon' href='/images/dawra-icon.png' type='image/png'>
           <link rel='preload' href='/fonts/cairo-{{(arabic ? "arabic" : "latin")}}.woff2' as='font' type='font/woff2' crossorigin>

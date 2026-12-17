@@ -37,15 +37,6 @@
   color: var(--ink);
   background: var(--bg);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --plum: #f6c978;
-    --bg: #0e1528; --paper: #162038; --ink: #f3eee6; --muted: #aab2c5; --line: #283453;
-    --accent: #23304f; --lantern-soft: #3a2f1c; --nile-soft: #12312f; --brick-soft: #3a211b; --focus: #f4a62a;
-    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
-    color-scheme: dark;
-  }
-}
 :root[data-theme='dark'] {
     --plum: #f6c978;
   --bg: #0e1528; --paper: #162038; --ink: #f3eee6; --muted: #aab2c5; --line: #283453;
@@ -92,7 +83,6 @@ h1, h2, h3, .brand, .eyebrow, nav, button, .button, .status, th { font-family: '
 /* Buttons and fields */
 button, .button { background: var(--night); color: #fff; border-radius: 12px; }
 [data-theme='dark'] button, [data-theme='dark'] .button { background: var(--lantern); color: var(--night); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) :is(button, .button) { background: var(--lantern); color: var(--night); } }
 .button.secondary, .order-card a { background: var(--nile-soft); color: var(--nile); border-color: transparent; }
 .text-link { color: var(--nile); background: transparent; }
 input:not([type=hidden]), select, textarea { background: var(--paper); color: var(--ink); border-color: var(--line); border-radius: 12px; }
@@ -115,7 +105,7 @@ tbody tr:nth-child(even), :is([data-role=Partner], [data-role=Admin], [data-role
 .table-scroll { border-color: var(--line); background: var(--paper); }
 
 /* Landing: dusk over the Nile */
-.hero { background: linear-gradient(160deg, var(--night) 0%, #2b3a67 45%, var(--brick) 100%); color: #fff; border: 0; position: relative; }
+.hero { background: linear-gradient(160deg, var(--night) 0%, #2b3a67 45%, #a3402b 100%); color: #fff; border: 0; position: relative; }
 .hero::before { content: ''; position: absolute; inset-inline-end: 4%; bottom: 10%; width: 90px; height: 90px; border-radius: 50%;
   background: radial-gradient(circle, #ffd27a 0%, rgba(244,166,42,.6) 40%, transparent 70%); pointer-events: none; }
 .hero h1, .hero .eyebrow, .hero h1 em { color: #fff; }
@@ -269,7 +259,6 @@ body[data-role] { --accent: var(--lantern-soft); }
 .zone.strain .zone-count { fill: var(--night); }
 /* In dark mode the accent colors are lightened so text on dark surfaces stays readable. */
 [data-theme='dark'] { --nile: #4fb3ae; --brick: #f08a6f; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --nile: #4fb3ae; --brick: #f08a6f; } }
 [data-theme='dark'] .zone-count { fill: var(--night); }
 
 /* Sign-in pages: no box around the heading */
@@ -292,3 +281,17 @@ article.dish { position: relative; padding: 0; }
 /* Number of items in the cart, next to the Cart link. */
 .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-inline-start: 6px; border-radius: 10px; background: var(--lantern); color: var(--night); font-size: .75rem; font-weight: 800; line-height: 1; }
 th, td { text-align: start; }
+
+/* Colour fixes from the contrast check: every text colour sits on a background it can be read on, in both themes. */
+.delivery-location { background: var(--nile-soft); border: 1px solid color-mix(in srgb, var(--nile) 35%, transparent); color: var(--ink); }
+.delivery-location strong { color: var(--ink); }
+.delivery-location span { color: var(--muted); }
+.cover strong { color: var(--night); left: auto; inset-inline-start: 12px; }
+.feature:not(.product) { background: linear-gradient(150deg, var(--night), #2b3a67); color: #fff; }
+.feature:not(.product) .eyebrow { color: var(--lantern); }
+.feature:not(.product) a { color: #fff; }
+.skip { background: var(--paper); color: var(--ink); border: 2px solid var(--lantern); border-radius: 10px; }
+.progress:not([hidden]) { background: var(--lantern); color: var(--night); }
+::placeholder { color: var(--muted); opacity: 1; }
+[data-theme='dark'] .tracker li.done::before { color: var(--night); }
+[data-theme='dark'] .delivery-location { border-color: #24524f; }

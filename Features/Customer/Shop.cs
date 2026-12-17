@@ -260,7 +260,7 @@ public static partial class Shop
     {
         var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
         string method = form.Field("method");
-        if (method is not ("Cash" or "Card" or "Wallet")) return Done("/shop/cart", -1, "placed", "checkout");
+        if (method is not ("Cash" or "Card" or "Wallet")) return Done("/shop/cart", -12, "placed", "checkout");
         int? card = Positive(form.Field("card"), out int cardId) ? cardId : null;
         int? voucher = Positive(form.Field("voucher"), out int voucherId) ? voucherId : null;
         if (method == "Card" && card is null) return Done("/shop/cart", -7, "placed", "checkout");
