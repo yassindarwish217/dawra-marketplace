@@ -221,14 +221,25 @@ GO
 CREATE OR ALTER PROCEDURE h_CancelSubOrder @suborder_id INT
 as
 BEGIN
-    DECLARE @order_id INT, @amount DECIMAL(10,2);
-    select @order_id = order_id, @amount = total_price + delivery_fee
+    DECLARE @order_id INT, @price DECIMAL(10,2), @fee DECIMAL(10,2), @amount DECIMAL(10,2),
+            @discount DECIMAL(10,2), @products DECIMAL(10,2);
+    select @order_id = order_id, @price = total_price, @fee = delivery_fee
     from SubOrder where suborder_id = @suborder_id and status in ('Placed', 'Accepted', 'Assigned');
     IF @order_id is null RETURN;
 
+    -- A voucher lowered the price of the whole order, so a cancelled part gives back
+    -- its products and delivery minus its own share of that discount.
+    select @discount = discount_amount from Orders where order_id = @order_id;
+    select @products = sum(total_price) from SubOrder where order_id = @order_id;
+    set @amount = @price + @fee
+        - CASE WHEN @discount > 0 AND @products > 0 THEN ROUND(@discount * @price / @products, 2) ELSE 0 END;
+
     update SubOrder set status = 'Cancelled' where suborder_id = @suborder_id;
-    EXEC h_RefundOrder @order_id, @amount;
     EXEC h_RecomputeOrderStatus @order_id;
+    -- Once every part is cancelled, everything still held goes back, so rounding never keeps money.
+    IF (select status from Orders where order_id = @order_id) = 'Cancelled'
+        select @amount = amount - refunded_amount from Payment where order_id = @order_id;
+    EXEC h_RefundOrder @order_id, @amount;
     EXEC h_RestoreVoucherIfCancelled @order_id;
 END;
 GO
@@ -854,10 +865,11 @@ GO
 -- Upsert_Product
 CREATE OR ALTER PROCEDURE Upsert_Product
     @business_id INT, @product_id INT, @name NVARCHAR(100), @description NVARCHAR(255),
-    @category NVARCHAR(50), @price DECIMAL(10,2), @is_available BIT
+    @category NVARCHAR(50), @price DECIMAL(10,2), @is_available BIT, @stock INT = NULL
 as
 BEGIN
     DECLARE @status NVARCHAR(20), @owner INT, @discount DECIMAL(10,2);
+    IF @stock < 0 RETURN -1;
     select @status = status from Business where business_id = @business_id;
     IF @status is null RETURN -1;
 
@@ -875,8 +887,8 @@ BEGIN
     IF @status = 'Suspended' RETURN -4;
 
     IF @product_id is null
-        insert into Product (name, description, category, price, discount_amount, is_available, business_id)
-        values (@name, @description, @category, @price, 0, @is_available, @business_id);
+        insert into Product (name, description, category, price, discount_amount, is_available, business_id, stock)
+        values (@name, @description, @category, @price, 0, @is_available, @business_id, isnull(@stock, 0));
     ELSE
         update Product
         set name = @name, description = @description, category = @category,
@@ -1949,7 +1961,9 @@ RETURN
            a.address_id as active_address_id,
            a.description as active_address,
            z.zone_id as active_zone_id,
-           z.zone_name as active_zone
+           z.zone_name as active_zone,
+           (select isnull(sum(ci.quantity), 0) from Cart k join CartItem ci on ci.cart_id = k.cart_id
+            where k.address_id = a.address_id and k.status = 'Active') as cart_items
     from Customer c
     inner join Users u on u.user_id = c.customer_id
     left join Address a on a.customer_id = c.customer_id and a.is_active = 1

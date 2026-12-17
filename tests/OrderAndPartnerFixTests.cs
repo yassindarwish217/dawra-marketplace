@@ -91,6 +91,47 @@ public class SqlCartAndRefundTests
     }
 
     [SqlFact]
+    public async Task CancellingOnePartRefundsOnlyItsShareOfTheVoucher()
+    {
+        var (customer, cart) = await CustomerWithCart();           // 1 × EGP 60 from Nile Kitchen
+        await db.QueryAsync("UPDATE dbo.Product SET stock = stock + 10 WHERE product_id = 8; SELECT 1 AS done", Ct);
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Add_To_Cart", Ct, Int("@cart_id", cart), Int("@product_id", 8),
+            Int("@quantity", 1), Text("@notes", null, 255)));                          // 1 × EGP 45 from Basil Pharmacy
+        var code = "QA" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Issue_Voucher", Ct, Int("@customer_id", customer), Text("@promo_code", code, 30),
+            new SqlParameter("@is_percentage", true), Flow.Money("@amount", 50), Date("@expiry_date", Clock.Today.AddDays(7)), Int("@admin_id", 1)));
+        int voucher = await One("SELECT voucher_id FROM dbo.Voucher WHERE promo_code=@p", Text("@p", code, 30));
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Add_Card", Ct, Int("@customer_id", customer), Text("@card_no", "4111111111111111", 16, true),
+            Text("@card_holder_name", "Qa Shopper", 100), Date("@expiration_date", Clock.Today.AddYears(1))));
+        int card = await One("SELECT card_id FROM dbo.Card WHERE customer_id=@id", Int("@id", customer));
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Checkout_Cart", Ct, Int("@cart_id", cart), Flow.Id("@voucher_id", voucher),
+            Text("@payment_method", "Card", 20), Flow.Id("@card_id", card)));
+
+        var order = (await db.QueryAsync("""
+            SELECT o.order_id, o.discount_amount, p.amount, z.delivery_fee FROM dbo.Orders o JOIN dbo.Payment p ON p.order_id = o.order_id
+            JOIN dbo.Zone z ON z.zone_id = o.zone_id WHERE o.cart_id = @c
+            """, Ct, Int("@c", cart))).Single();
+        decimal fee = Convert.ToDecimal(order["delivery_fee"]), paid = Convert.ToDecimal(order["amount"]);
+        Assert.Equal(52.50m, Convert.ToDecimal(order["discount_amount"]));      // 50% of EGP 105
+        Assert.Equal(105m + 2 * fee - 52.50m, paid);
+
+        async Task<decimal> Cancel(int business) => Convert.ToDecimal((await db.QueryAsync("""
+            DECLARE @part INT = (SELECT suborder_id FROM dbo.SubOrder WHERE order_id = @o AND business_id = @b);
+            EXEC dbo.h_CancelSubOrder @part;
+            SELECT refunded_amount FROM dbo.Payment WHERE order_id = @o;
+            """, Ct, Int("@o", order.Number("order_id")), Int("@b", business))).Single()["refunded_amount"]);
+
+        // Nile Kitchen's EGP 60 carried EGP 30 of the discount, so it returns 60 + fee − 30.
+        Assert.Equal(30m + fee, await Cancel(1));
+        Assert.Equal("Used", (await db.QueryAsync("SELECT status FROM dbo.Voucher WHERE voucher_id=@v", Ct, Int("@v", voucher))).Single().Text("status"));
+        // Cancelling the rest returns every pound paid and gives the voucher back.
+        Assert.Equal(paid, await Cancel(3));
+        Assert.Equal("Unused", (await db.QueryAsync("SELECT status FROM dbo.Voucher WHERE voucher_id=@v", Ct, Int("@v", voucher))).Single().Text("status"));
+        Assert.Equal(paid, Convert.ToDecimal((await db.QueryAsync("SELECT wallet_balance FROM dbo.Customer WHERE customer_id=@id", Ct,
+            Int("@id", customer))).Single()["wallet_balance"]));
+    }
+
+    [SqlFact]
     public async Task OrdersNoStoreAcceptsAreCancelledAndRefunded()
     {
         var (_, cart) = await CustomerWithCart();
