@@ -24,12 +24,12 @@ internal static class Flow
     public static string JumpLinks(params string[] titles) =>
         "<nav class='jump' aria-label='On this page'>" + string.Concat(titles.Select(t => $"<a href='#{Slug(t)}'>{Encode(t)}</a>")) + "</nav>";
 
-    // Shows where one part of an order is in its journey: Placed, rider assigned, picked up, delivered.
+    // Shows where one part of an order is in its journey: placed, store accepted, rider assigned, picked up, delivered.
     public static string Tracker(string status, object? placed, object? assigned, object? pickedUp, object? delivered)
     {
-        string[] labels = ["Placed", "Rider assigned", "Picked up", "Delivered"];
-        object?[] times = [placed, assigned, pickedUp, delivered];
-        int reached = status switch { "Placed" => 0, "Assigned" => 1, "Picked Up" => 2, "Delivered" => 3, _ => -1 };
+        string[] labels = ["Placed", "Store accepted", "Rider assigned", "Picked up", "Delivered"];
+        object?[] times = [placed, null, assigned, pickedUp, delivered];
+        int reached = status switch { "Placed" => 0, "Accepted" => 1, "Assigned" => 2, "Picked Up" => 3, "Delivered" => 4, _ => -1 };
         var steps = labels.Select((label, i) =>
         {
             string css = status == "Delivered" || i < reached ? "done" : i == reached ? "now" : "";
@@ -56,7 +56,7 @@ internal static class Flow
         var result = context.Request.Query["result"].ToString();
         foreach (var option in messages)
             if (option.Key == result) return Notice(option.Message, true);
-        return int.TryParse(result, out int code) && code is >= -9 and <= -1 ? Notice(Messages.For(context.Request.Query["about"].ToString(), code)) : "";
+        return int.TryParse(result, out int code) && code < 0 ? Notice(Messages.For(context.Request.Query["about"].ToString(), code)) : "";
     }
     public static IResult Unavailable(HttpContext context, Html html) => html.Page(context, "Database connection required",
         Heading("SQL Server", "Database connection required", "Configure SQL Server, then reopen this page.") + Link("/", "Back to start"), 503);
@@ -65,7 +65,9 @@ internal static class Flow
     {
         string Item(string url, string label) => NavLink(context, url, label);
         if (context.User.IsInRole("Customer"))
-            return Item("/shop", "Browse") + Item("/shop/cart", "Cart") + Item("/shop/orders", "Orders")
+            return Item("/shop", "Browse") +
+                NavLink(context, "/shop/cart", "Cart", context.Items["ShopProfile"] is Row profile ? profile.Number("cart_items") : 0) +
+                Item("/shop/orders", "Orders")
                 + Item("/shop/favorites", "Saved") + Item("/shop/addresses", "Addresses");
         if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Manage business") + Item("/partner/reports", "Reports");
         if (context.User.IsInRole("Rider")) return Item("/rider/reports", "History & earnings");

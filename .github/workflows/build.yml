@@ -11,8 +11,21 @@ permissions:
 
 jobs:
   verify:
-    runs-on: windows-2025
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Dawra-CI-Only-2026!
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Dawra-CI-Only-2026!' -Q 'SELECT 1' -b"
+          --health-interval 5s --health-timeout 5s --health-retries 30 --health-start-period 20s
+    env:
+      DawraTestConnection: "Server=127.0.0.1,1433;Database=DawraQA_CI;User Id=sa;Password=Dawra-CI-Only-2026!;TrustServerCertificate=True"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -20,13 +33,12 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build application
         run: dotnet build Marketplace.csproj -c Release
-      - name: Create isolated SQL Server LocalDB database
-        shell: powershell
-        run: |
-          SqlLocalDB.exe create DawraCI -s
-          if ($LASTEXITCODE -ne 0) { throw 'LocalDB failed to start.' }
-          .\scripts\Initialize-Dawra.ps1 -Server '(localdb)\DawraCI' -Database DawraQA_CI
-      - name: Run unit and SQL integration tests
+      - name: Create and seed an isolated test database
         env:
-          DawraTestConnection: 'Server=(localdb)\DawraCI;Database=DawraQA_CI;Integrated Security=True;Encrypt=False'
+          ConnectionStrings__Marketplace: ${{ env.DawraTestConnection }}
+          Database__SeedDemoData: "true"
+        run: dotnet run --project Marketplace.csproj -c Release --no-build -- --setup-only
+      - name: Run unit and SQL integration tests
         run: dotnet test tests/Dawra.Tests.csproj -c Release --logger "console;verbosity=normal"
+      - name: Build the Docker image
+        run: docker build -t dawra:ci .

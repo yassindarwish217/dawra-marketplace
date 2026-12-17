@@ -7,13 +7,25 @@ namespace Marketplace;
 
 public static class Accounts
 {
+    // Only same-site paths are followed after login, so a link cannot send someone to another site.
+    public static string? LocalReturn(string? path) =>
+        !string.IsNullOrEmpty(path) && path.Length <= 512 && path[0] == '/' &&
+        (path.Length == 1 || (path[1] != '/' && path[1] != '\\')) && !path.Any(char.IsControl) ? path : null;
+
+    public static string Clean(string value) =>
+        new string(value.Where(c => c is not ('\u200B' or '\u200C' or '\u200D' or '\u200E' or '\u200F' or '\u061C' or '\uFEFF')
+            && c is not (>= '\u202A' and <= '\u202E') && c is not (>= '\u2066' and <= '\u2069')).ToArray()).Trim();
+
+    private static string ReturnQuery(string? path) =>
+        LocalReturn(path) is { } local ? "?returnUrl=" + Uri.EscapeDataString(local) : "";
+
     private static string? Role(string input) => Roles.FirstOrDefault(role => role.Equals(input, StringComparison.OrdinalIgnoreCase));
 
     public static void Map(WebApplication app)
     {
         app.MapGet("/", Landing);
-        app.MapGet("/login/{role}", (HttpContext context, Html html, string role, bool? registered) =>
-            Role(role) is { } selected ? Login(context, html, selected, registered: registered == true) : Results.NotFound());
+        app.MapGet("/login/{role}", (HttpContext context, Html html, string role, bool? registered, string? returnUrl) =>
+            Role(role) is { } selected ? Login(context, html, selected, registered: registered == true, returnUrl: returnUrl) : Results.NotFound());
         app.MapPost("/login/{role}", SignIn).RequireRateLimiting("account");
         app.MapGet("/register/{role}", (HttpContext context, Html html, Database database, string role) =>
             RegisterPage(context, html, database, role));
@@ -36,12 +48,13 @@ public static class Accounts
             ["Rider"] = "Go available, manage deliveries, and track your earnings.",
             ["Admin"] = "Review businesses, manage zones, and monitor marketplace activity."
         };
+        var back = ReturnQuery(context.Request.Query["ReturnUrl"]);
         var cards = string.Concat(Roles.Select(role =>
         {
             var slug = role.ToLowerInvariant();
             return $"<article class='role-card {slug}' aria-labelledby='{slug}-title'>" +
                 $"<span class='role-icon' aria-hidden='true'><i></i></span><h3 id='{slug}-title'>{role}</h3>" +
-                $"<p>{descriptions[role]}</p><div class='actions'>" + Link($"/login/{slug}", "Log in", "button") +
+                $"<p>{descriptions[role]}</p><div class='actions'>" + Link($"/login/{slug}{back}", "Log in", "button") +
                 (role == "Admin" ? "" : Link($"/register/{slug}", "Register", "text-link")) + "</div></article>";
         }));
         return html.Page(context, "Local delivery marketplace", """
@@ -64,11 +77,12 @@ public static class Accounts
             """ + $"<div class='role-grid landing-roles'>{cards}</div></section>");
     }
 
-    private static IResult Login(HttpContext context, Html html, string role, string? error = null, bool registered = false, int status = 200)
+    private static IResult Login(HttpContext context, Html html, string role, string? error = null, bool registered = false, int status = 200, string? returnUrl = null)
     {
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
-        var fields = Input("Username", "username", 30, extra: "autocomplete='username'") +
-            Input("Password", "password", AccountAccess.PasswordLimit, "password", extra: "autocomplete='current-password'");
+        var back = LocalReturn(returnUrl) is { } local ? $"<input type='hidden' name='returnUrl' value='{Encode(local)}'>" : "";
+        var fields = back + Input("Username", "username", 30, extra: "autocomplete='username' dir='ltr' autocapitalize='none' spellcheck='false'") +
+            Input("Password", "password", AccountAccess.PasswordLimit, "password", extra: "autocomplete='current-password' dir='ltr'");
         var form = html.Post(context, $"/login/{role}", fields, "Log in");
         var register = role == "Admin" ? "" : Link($"/register/{role}", "Create an account");
         return html.Page(context, $"{role} login", "<section class='auth panel'>" +
@@ -82,16 +96,21 @@ public static class Accounts
         if (Role(role) is not { } selected) return Results.NotFound();
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
-        var username = form["username"].ToString().Trim();
-        var password = form["password"].ToString();
+        // Text copied from a right-to-left page can carry invisible direction marks and spaces; remove them.
+        var username = Clean(form["username"].ToString());
+        var typed = form["password"].ToString();
+        var password = typed;
+        var returnUrl = LocalReturn(form["returnUrl"]);
         if (username.Length is < 1 or > 30 || password.Length is < 1 or > AccountAccess.PasswordLimit)
-            return Login(context, html, selected, "Enter your username and password.", status: 400);
-        if (!database.IsConfigured) return Login(context, html, selected, "The database connection has not been configured.", status: 503);
+            return Login(context, html, selected, "Enter your username and password.", status: 400, returnUrl: returnUrl);
+        if (!database.IsConfigured) return Login(context, html, selected, "The database connection has not been configured.", status: 503, returnUrl: returnUrl);
         var principal = await access.AuthenticateAsync(username, password, selected, context.RequestAborted);
+        if (principal is null && Clean(typed) is { Length: > 0 } cleaned && cleaned != typed)
+            principal = await access.AuthenticateAsync(username, cleaned, selected, context.RequestAborted);
         if (principal is null)
-            return Login(context, html, selected, "Wrong username or password.", status: 401);
+            return Login(context, html, selected, "Wrong username or password.", status: 401, returnUrl: returnUrl);
         await context.SignInAsync(principal);
-        return Results.Redirect(selected == "Customer" ? "/shop" : "/home");
+        return Results.Redirect(returnUrl ?? (selected == "Customer" ? "/shop" : "/home"));
     }
 
     private static async Task<IResult> RegisterPage(HttpContext context, Html html, Database database, string role, string? error = null, int status = 200)
@@ -132,7 +151,7 @@ public static class Accounts
             !Size("username", 30) || !AccountAccess.ValidNewPassword(password) || !Size("email", 100) ||
             !MailAddress.TryCreate(Field("email"), out var email) || email.Address != Field("email") ||
             Field("phone").Length != 11 || !Field("phone").All(char.IsAsciiDigit) ||
-            (dob.Length != 0 && (birthday is null || birthday > DateOnly.FromDateTime(DateTime.Today))))
+            (dob.Length != 0 && (birthday is null || birthday > Clock.Today)))
             return await RegisterPage(context, html, database, selected, "Check your password (12–128 characters), email, date of birth and 11-digit phone number.", 400);
         if (!database.IsConfigured) return await RegisterPage(context, html, database, selected, "The database connection has not been configured.", 503);
         var args = new List<Microsoft.Data.SqlClient.SqlParameter>

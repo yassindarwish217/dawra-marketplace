@@ -27,7 +27,7 @@ internal static class PartnerManagement
         var business = (await Business(c, db)).SingleOrDefault();
         string Form(string action, string body, string button) => html.Post(c, Path, Hidden("action", action) + body, button);
         var content = Heading("Partner", "Manage business", "Register your business and manage its products.") +
-            Message(c, ("registered", "Business submitted for approval."), ("saved", "Changes saved."));
+            Message(c, ("registered", "Business submitted for approval."), ("saved", "Changes saved."), ("phone-removed", "Phone number removed."), ("phone-added", "Phone number added."));
         if (business is null || business.Text("status") == "Rejected")
         {
             var zones = await db.QueryAsync("SELECT * FROM dbo.h_ZoneList ORDER BY zone_name", c.RequestAborted);
@@ -50,11 +50,16 @@ internal static class PartnerManagement
             (business.Text("suspension_reason") is { Length: > 0 } reason ? Notice(reason) : "") +
             Form("profile", FieldInput("Opening hour", "opening", "time", Value(Format(business["opening_hour"]))) +
                 FieldInput("Closing hour", "closing", "time", Value(Format(business["closing_hour"]))) +
-                FieldInput("Website", "website", "url", "maxlength='255' " + Value(business.Text("link_website"))) + Phone(), "Update business")) +
-            Table("Business phones", phones, ("phone", "Phone"));
+                FieldInput("Website", "website", "url", "maxlength='255' " + Value(business.Text("link_website"))), "Update business")) +
+            Panel("Business phones", (phones.Count == 0 ? "<p>No phone numbers yet.</p>" :
+                "<ul class='phone-list'>" + string.Concat(phones.Select(p => $"<li><span dir='ltr'>{Encode(p.Text("phone"))}</span>" +
+                    (phones.Count > 1 ? html.Post(c, Path, Hidden("action", "remove-phone") + Hidden("phone", p.Text("phone")), "Remove",
+                        $"Remove {p.Text("phone")} from this business?", $"Remove phone {p.Text("phone")}") : "") + "</li>")) +
+                "</ul>") + Form("add-phone", Phone(), "Add phone") +
+                "<p class='muted'>A business keeps at least one phone number. Leave Website empty and save to remove it.</p>");
         var products = await db.QueryAsync("SELECT * FROM dbo.h_MyProducts(@id) ORDER BY product_name", c.RequestAborted, Int("@id", UserId(c)));
-        content += Panel("Add a product", "<p>Set the stock count after creating a product to list it in the store.</p>" +
-            Form("product", ProductFields(null), "Add product"));
+        content += Panel("Add a product", "<p>Products with units in stock appear in your store straight away.</p>" +
+            Form("product", ProductFields(null) + FieldInput("Units in stock", "units", "number", "min='0' max='100000' value='0'"), "Add product"));
         content += "<h2 id='inventory'>Inventory</h2><div class='inventory'>";
         foreach (var product in products)
         {
@@ -92,6 +97,20 @@ internal static class PartnerManagement
         var business = (await Business(c, db)).SingleOrDefault();
         if (f.Field("action") is "register" or "profile") return await SaveProfile(c, db, f, business);
         if (business is null) return Done(Path, -3, "saved", "profile");
+        if (f.Field("action") == "add-phone")
+        {
+            var phone = f.Field("phone");
+            if (phone.Length != 11 || !phone.All(char.IsAsciiDigit)) return Done(Path, -1, "phone-added", "add-phone");
+            return Done(Path, await db.ExecuteAsync("dbo.Add_Business_Phone", ct, Int("@business_id", business.Number("business_id")),
+                Text("@phone", phone, 11, true)), "phone-added", "add-phone");
+        }
+        if (f.Field("action") == "remove-phone")
+        {
+            var phone = f.Field("phone");
+            if (phone.Length != 11 || !phone.All(char.IsAsciiDigit)) return Done(Path, -1, "phone-removed", "phone");
+            return Done(Path, await db.ExecuteAsync("dbo.Remove_Business_Phone", ct, Int("@business_id", business.Number("business_id")),
+                Text("@phone", phone, 11, true)), "phone-removed", "phone");
+        }
         int? productId = null;
         Row? product = null;
         if (f.Field("product").Length > 0)
@@ -109,7 +128,9 @@ internal static class PartnerManagement
                 Amount(f.Field("price"), out var price) && price > 0:
                 code = await db.ExecuteAsync("dbo.Upsert_Product", ct, Int("@business_id", business.Number("business_id")), Id("@product_id", productId),
                     Text("@name", f.Field("name"), 100), Text("@description", f.Field("description"), 255), Text("@category", f.Field("category"), 50),
-                    Money("@price", price), Flag("@is_available", product?.Flag("is_available") ?? true));
+                    Money("@price", price), Flag("@is_available", product?.Flag("is_available") ?? true),
+                    // A new product can be stocked straight away; existing stock is changed with Update stock.
+                    Id("@stock", productId is null && int.TryParse(f.Field("units"), out int opening) && opening >= 0 ? opening : null));
                 break;
             case "inventory" when productId.HasValue && int.TryParse(f.Field("units"), out int units) && units >= 0 &&
                 int.TryParse(f.Field("expected"), out int expected):

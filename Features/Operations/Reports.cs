@@ -31,7 +31,7 @@ internal static class Reports
     {
         public static Period? Read(HttpContext c)
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = Clock.Today;
             var q = c.Request.Query;
             if (!IsoDate(q.ContainsKey("from") ? q["from"].ToString() : today.AddDays(-29).ToString("yyyy-MM-dd"), out var from) ||
                 !IsoDate(q.ContainsKey("to") ? q["to"].ToString() : today.ToString("yyyy-MM-dd"), out var to) || from > to ||
@@ -116,6 +116,10 @@ internal static class Reports
         var topRiders = await db.QueryAsync("SELECT * FROM dbo.TopRiders(@from, @to) ORDER BY rider_rank", ct, Date("@from", period.From), Date("@to", period.To));
         var riders = await db.QueryAsync("SELECT * FROM dbo.RiderPerformanceSummary ORDER BY completed_deliveries, avg_rating, rider_name", ct);
         var products = await db.QueryAsync("SELECT * FROM dbo.TopSellingProducts ORDER BY units_sold DESC, product_id", ct);
+        var audit = await db.QueryAsync("""
+            SELECT TOP 25 a.happened_at, u.username AS admin, a.action, a.details FROM dbo.AdminAudit a
+            JOIN dbo.Users u ON u.user_id = a.admin_id ORDER BY a.audit_id DESC
+            """, ct);
         var ratings = await db.QueryAsync("SELECT * FROM dbo.BusinessRatingsSummary ORDER BY CASE WHEN avg_rating IS NULL THEN 1 ELSE 0 END, avg_rating DESC, business_name", ct);
         return html.Page(c, "Platform reports", Heading("Admin", "Platform reports", "Compare zones, revenue, rider performance and the marketplace catalog.") + period.Filter(true) +
             Chart("Orders by zone", zones, "zone_name", "number_of_orders", false) +
@@ -129,6 +133,7 @@ internal static class Reports
             Table("Rider performance · all time", riders, ("rider_name", "Rider"), ("zone_name", "Zone"), ("completed_deliveries", "Completed"), ("avg_rating", "Average rating")) +
             Table("Top-selling products", products, ("product_name", "Product"), ("business_name", "Business"), ("business_type", "Type"),
                 ("units_sold", "Units sold"), ("total_revenue", "Revenue (EGP)")) +
-            Table("Business ratings", ratings, ("business_name", "Business"), ("avg_rating", "Average rating"), ("ratings_count", "Ratings")));
+            Table("Business ratings", ratings, ("business_name", "Business"), ("avg_rating", "Average rating"), ("ratings_count", "Ratings")) +
+            Table("Admin activity · latest 25", audit, ("happened_at", "When"), ("admin", "Admin"), ("action", "Action"), ("details", "Details")));
     }
 }

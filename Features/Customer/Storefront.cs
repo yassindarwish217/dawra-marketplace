@@ -51,7 +51,8 @@ public static partial class Shop
             """, ct, Int("@id", id));
         var name = store.Text("business_name");
         var rating = store.Number("number_of_ratings") == 0 ? "New" : $"★ {Number(store, "avg_rating"):0.0}";
-        string content = Link("/shop", "← All stores", "text-link") + Message(ctx, ("favorite", "Favorites updated.")) + $"""
+        string content = Link("/shop", "← All stores", "text-link") + Message(ctx, ("favorite", "Favorites updated."),
+            ("added", "Added to your cart.")) + $"""
             <section class='feature'>
               {StoreImage(name)}
               <div>
@@ -69,16 +70,23 @@ public static partial class Shop
             content += Link(website.AbsoluteUri, "Business website");
         if (store.Text("zone_name") != Profile(ctx).Text("active_zone"))
             content += Notice("Outside your delivery area.") + Link("/shop/addresses", "Change address");
+        bool canOrder = store.Text("zone_name") == Profile(ctx).Text("active_zone") && store.Flag("is_open_now");
         content += "<h2>Available products</h2><div class='menu'>";
         foreach (var product in products)
         {
             string title = product.Text("product_name");
+            int productId = product.Number("product_id");
+            // One tap adds a single item and keeps the customer on this menu.
+            string quickAdd = canOrder ? html.Post(ctx, "/shop/cart", Hidden("action", "add") + Hidden("product_id", productId) +
+                Hidden("quantity", 1) + Hidden("back", $"/shop/business/{id}"), "+", ariaLabel: $"Add {title} to cart", formClass: "quick-add") : "";
             content += $"""
-                <a class='dish' href='/shop/product/{product.Number("product_id")}'>
+                <article class='dish'>
+                    <a class='dish-link' href='/shop/product/{productId}'>
                     {ProductImage(title)}
                     <div><small>{Encode(product.Text("category"))}</small><h3>{Encode(title)}</h3>
                     {Price(product)}</div>
-                </a>
+                    </a>{quickAdd}
+                </article>
                 """;
         }
         if (products.Count == 0) content += "<p>No products available right now.</p>";

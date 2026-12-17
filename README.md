@@ -1,50 +1,69 @@
 # Dawra
 
-A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**. Customers can combine restaurant and pharmacy items in one checkout. Each store accepts its own portion, and riders deliver the portions independently.
+A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**. Customers can combine restaurant and pharmacy items in one checkout. Each store accepts its own portion, and riders deliver the portions independently. The whole interface works in English and Arabic (right to left), in light and dark themes, and runs anywhere with `docker compose up`.
 
 [Run locally](#run-locally) · [Try an order](#try-an-order) · [Architecture](#architecture) · [Database design](#database-design) · [Tests](#tests)
 
-![Dawra homepage with Cairo courier artwork and four role sign-ins](docs/screenshots/homepage.jpg)
+![Dawra homepage with the Cairo courier artwork and the four roles](docs/screenshots/homepage.jpg)
 
 ## What each role can do
 
 | Role | Features |
 | --- | --- |
-| Customer | Search and filter by area, category, availability or promotion. Save favorites and addresses, apply vouchers, track deliveries, reorder and review purchases. |
-| Partner | Manage a store, adjust stock and discounts, accept orders and inspect sales by product. |
-| Rider | Set availability, record pickup and delivery, and check earnings and delivery history. |
-| Admin | Review businesses, issue vouchers, manage access and monitor orders. Zone admins have a narrower scope than super admins. |
+| Customer | Search and filter by area, category, availability or promotion. Add items in one tap from a store menu, see the cart count in the menu bar, save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
+| Partner | A kitchen board with New, Preparing, Rider coming and On the way columns, ticket timers and late-order warnings. Manage stock, discounts, phones and website, and inspect sales by product. |
+| Rider | A phone-first screen: one switch to go online, today's numbers and a job card per delivery with the store-to-door route. Deliveries arrive by themselves while online. |
+| Admin | A Cairo zone health map, business approvals, vouchers, customer access, an activity log of admin actions, and reports. Zone admins have a narrower scope than super admins. |
+
+### How orders move
+
+1. Checkout never waits for a rider. Each store accepts its part, which then waits as *Preparing*.
+2. A rider is assigned as soon as one in the zone is free (at most three live deliveries each): when a store accepts, when a rider goes online, when a rider finishes a delivery, and every 15 seconds in the background.
+3. Parts no store accepts within 20 minutes are cancelled and refunded automatically. A cancelled part refunds its products and delivery minus its share of any voucher discount; when the whole order is cancelled, everything paid comes back and the voucher returns to the customer.
+4. Every status change is recorded in `dbo.OrderEvent`; open pages refresh live through server-sent events.
+
+Settings live in `appsettings.json` (`Orders:DispatchSeconds`, `Orders:AutoCancelMinutes`, `Orders:BackgroundWork`, `Database:AutoMigrate`, `Database:SeedDemoData`).
 
 ## Screenshots
 
-The following captures show the running application in Microsoft Edge with synthetic data. The delivered order and inventory reflect activity after setup.
+Captured from the current version with the demo data.
 
-![Customer browsing restaurants and a pharmacy in Maadi with prices and delivery estimates](docs/screenshots/browse.jpg)
+![Customer browsing restaurants and a pharmacy in Maadi, with offers and one-tap delivery details](docs/screenshots/browse.jpg)
 
-| [Partner dashboard](docs/screenshots/partner.jpg) | [Rider assignments](docs/screenshots/rider.jpg) |
+| [Partner kitchen board](docs/screenshots/partner.jpg) | [Rider phone screen](docs/screenshots/rider.jpg) |
 | --- | --- |
-| ![Nile Kitchen orders and stock](docs/screenshots/partner.jpg) | ![Assigned deliveries and rider earnings](docs/screenshots/rider.jpg) |
+| ![Nile Kitchen with a new order waiting on the kitchen board](docs/screenshots/partner.jpg) | ![Rider job card with the store-to-door route](docs/screenshots/rider.jpg) |
 
-[Admin dashboard](docs/screenshots/admin.jpg) · [Delivered order and feedback](docs/screenshots/delivery.jpg) · [Mobile order history](docs/screenshots/mobile-history.jpg)
+| [Arabic, dark theme](docs/screenshots/arabic-dark.jpg) | [Admin zone health, dark theme](docs/screenshots/admin.jpg) |
+| --- | --- |
+| ![The store list in Arabic, right to left, in the dark theme](docs/screenshots/arabic-dark.jpg) | ![Admin operations page with the Cairo zone health map](docs/screenshots/admin.jpg) |
+
+[Order tracking in Arabic](docs/screenshots/delivery.jpg) · [Mobile order history](docs/screenshots/mobile-history.jpg)
 
 ## Run locally
 
-Use Windows, Git, the .NET 10 SDK, Windows PowerShell and a running SQL Server Express instance named `SQLEXPRESS`. Your Windows account needs permission to create a database. Run these commands in PowerShell.
+### With Docker (Mac, Windows or Linux)
 
-```powershell
-git clone https://github.com/yassindarwish217/dawra-marketplace.git
-cd dawra-marketplace
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1 -Database DawraDemo
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), then from the repository root:
+
+```bash
+cp .env.example .env    # then choose your own SQL Server password in .env
+docker compose up --build
 ```
 
-Wait for the installer to finish successfully. It creates a new database and installs the [schema](database/schema.sql), [seed](database/demo-data.sql) and [category view](database/product-categories.sql) in one transaction after database creation. Existing database names are refused. If setup fails after creation, an empty database may remain. Use a fresh name and update the connection string to match.
+Open [Dawra](http://127.0.0.1:5089/). The first start creates the `DawraDemo` database, installs the schema and the demo data, and applies every migration in [database/migrations](database/migrations). Later starts keep your data and only apply new migrations. Stop with `docker compose stop`; `docker compose down -v` also deletes the database.
 
-```powershell
-$env:ConnectionStrings__Marketplace = 'Server=.\SQLEXPRESS;Database=DawraDemo;Integrated Security=True;TrustServerCertificate=True'
+### With the .NET SDK and your own SQL Server
+
+Point the app at any SQL Server. It creates the database if it is missing:
+
+```bash
+export ConnectionStrings__Marketplace='Server=127.0.0.1,1433;Database=DawraDemo;User Id=sa;Password=<your password>;TrustServerCertificate=True'
+export Database__SeedDemoData=true
 dotnet run --project Marketplace.csproj --urls http://127.0.0.1:5089
 ```
 
-Open [Dawra](http://127.0.0.1:5089/) on the same computer. On later runs, use only the second block from the repository root. For another SQL instance, pass `-Server` to the installer and change `Server` in both connection strings.
+You can also keep the connection string in user secrets (`dotnet user-secrets set ConnectionStrings:Marketplace '...'`). On Windows with SQL Server Express, `scripts/Initialize-Dawra.ps1 -Database DawraDemo` sets up the database with your Windows login.
 
 ### Demo accounts
 
@@ -73,6 +92,9 @@ flowchart LR
     Web --> Auth["Account and session checks"]
     Web --> UI["HTML and assets"]
     Web --> DB["Database.cs"]
+    Worker["Order worker"] --> DB
+    Web --> Live["/live events"]
+    Live --> DB
     Auth --> DB
     DB --> SQL[("SQL Server")]
 ```
@@ -82,8 +104,10 @@ flowchart LR
 | [Program.cs](Program.cs) and [Accounts](Features/Accounts) | Dependency injection, cookie authentication, ASP.NET Core Identity password hashing, session revalidation, antiforgery and request limits |
 | [Customer](Features/Customer) | Storefront, signed checkout quotes, order history and feedback |
 | [Operations](Features/Operations) | Workspaces, business management, admin controls and reports |
-| [Presentation](Presentation) and [wwwroot](wwwroot) | Shared page components, messages, styles and local imagery |
-| [Database.cs](Infrastructure/Database.cs) | Connection lifetime, typed parameters and serializable transactions for stored procedure writes |
+| [Platform](Features/Platform) | Background dispatch and auto-cancel, live page updates, `/health`, password change, the read-only `/api/v1` and language and theme switches |
+| [Presentation](Presentation) and [wwwroot](wwwroot) | Shared page components, messages, the Arabic translator ([Localizer.cs](Presentation/Localizer.cs) with [ar.tsv](Localization/ar.tsv)), the [dusk design layer](wwwroot/dawra.css) and self-hosted fonts |
+| [Database.cs](Infrastructure/Database.cs) | Connection lifetime, typed parameters, serializable transactions with deadlock retry, and the admin audit log |
+| [DatabaseSetup.cs](Infrastructure/DatabaseSetup.cs) | Creates, seeds and upgrades the database at startup: baseline, numbered [migrations](database/migrations), then [objects.sql](database/objects.sql) |
 
 ## Database design
 
@@ -112,23 +136,20 @@ erDiagram
 
 ## Tests
 
-From the repository root, build the application and run the validation tests without SQL Server.
-
-```powershell
-dotnet build Marketplace.csproj -c Release
-dotnet test tests/Dawra.Tests.csproj -c Release --filter FullyQualifiedName~ValidationTests
-```
-
-For the complete [xUnit suite](tests/WorkflowTests.cs), create a **separate, disposable** database with an unused name beginning with `DawraQA_`. The tests create accounts and leave order history behind. The application database is never selected automatically.
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\Initialize-Dawra.ps1 -Database DawraQA_Tests
-$env:DawraTestConnection = 'Server=.\SQLEXPRESS;Database=DawraQA_Tests;Integrated Security=True;TrustServerCertificate=True'
+```bash
 dotnet test tests/Dawra.Tests.csproj -c Release
 ```
 
-The full suite includes validation, all four role logins, session invalidation, [dispatch](scripts/Test-Acceptance.sql), [inventory](scripts/Test-Inventory.sql), stale quotes and concurrent checkout retries. [GitHub Actions](.github/workflows/build.yml) builds the app and runs the suite against a fresh SQL Server LocalDB instance on Windows.
+Without a database the SQL tests are skipped. To run them, create a **separate, disposable** database whose name starts with `DawraQA_` (the tests add accounts and orders), then point `DawraTestConnection` at it:
+
+```bash
+export DawraTestConnection='Server=127.0.0.1,1433;Database=DawraQA_Tests;User Id=sa;Password=<your password>;TrustServerCertificate=True'
+ConnectionStrings__Marketplace="$DawraTestConnection" Database__SeedDemoData=true dotnet run --project Marketplace.csproj -- --setup-only
+dotnet test tests/Dawra.Tests.csproj -c Release
+```
+
+[GitHub Actions](.github/workflows/build.yml) runs the same steps on Linux against SQL Server 2022 and builds the Docker image.
 
 ## Demo boundaries
 
-Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. The installer targets new databases and includes no upgrade migration. Listing images come from a bundled set mapped by name, with a fallback illustration for new products. Mobile captures use Edge device emulation.
+Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. Schema changes ship as numbered migrations, applied automatically at startup. Listing images come from a bundled set mapped by name, with a fallback illustration for new products. Mobile captures use Edge device emulation.

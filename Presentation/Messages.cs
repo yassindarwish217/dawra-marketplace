@@ -44,7 +44,6 @@ internal static class Messages
         [("availability", -1)] = "Your availability could not be changed. Refresh the page and try again.",
         [("accepted", -1)] = "Choose a valid order.",
         [("accepted", -4)] = "This order is no longer awaiting your acceptance.",
-        [("accepted", -8)] = "No rider is available. Try accepting again in a few minutes.",
         [("delivery", -1)] = "This delivery no longer exists. Refresh the page.",
         [("delivery", -3)] = "This delivery is not assigned to you.",
         [("delivery", -4)] = "This delivery already moved to another step. Refresh the page to see where it is now.",
@@ -53,6 +52,15 @@ internal static class Messages
         [("registered", -1)] = "Check the application: name, zone, hours, expected delivery minutes and the type details (cuisine and food category, or pharmacy type) are required, and a phone must be 11 digits.",
         [("registered", -2)] = "You already have a business that was not rejected, so you cannot register another one.",
         [("registered", -3)] = "Only a signed-in partner can register a business.",
+        [("password", -1)] = "The new passwords must match and be 12 to 128 characters long.",
+        [("password", -3)] = "Your current password is wrong.",
+        [("add-phone", -1)] = "Enter an 11-digit phone number.",
+        [("add-phone", -2)] = "This phone number is already saved for your business.",
+        [("phone", -1)] = "That phone number is not saved for your business.",
+        [("phone", -4)] = "A business needs at least one phone number. Add another one before removing this one.",
+        [("updated", -4)] = "This cart can no longer be changed. Check your active address.",
+        [("updated", -6)] = "You can order at most 10 of one product.",
+        [("updated", -7)] = "There is not enough stock for that quantity.",
         [("profile", -1)] = "Check the opening and closing hours, the website (it must start with http or https) and the 11-digit phone number.",
         [("profile", -2)] = "This phone number is already saved for your business.",
         [("profile", -3)] = "Register your business first.",
@@ -95,9 +103,10 @@ internal static class Messages
         [("checkout", -4)] = "Something in your cart changed: a product or business is unavailable, a business is closed now, the voucher was used, or your active address changed. Review the cart and try again.",
         [("checkout", -5)] = "A business in your cart does not deliver to your active address. Remove its products or change your active address.",
         [("checkout", -7)] = "The payment cannot be made. Choose a saved card that has not expired, pay Cash, or make sure your wallet balance covers the total.",
-        [("checkout", -8)] = "No rider is available in your zone right now. Try again in a few minutes.",
+        [("checkout", -10)] = "Your cart changed after you reviewed it. Check the new total and place the order again.",
         [("checkout", -11)] = "The order exceeds the payment limit. Reduce the quantity or split the order.",
         [("checkout", -9)] = "Your cart is empty. Add products before checking out.",
+        [("checkout", -12)] = "Choose how you want to pay: Cash, Card or Wallet.",
 
         // Customer: orders
         [("cancelled", -4)] = "This order cannot be cancelled because a part of it was already picked up, or it is already cancelled.",
@@ -114,6 +123,10 @@ internal static class Messages
         [("reorder", -9)] = "None of the products in this order are available anymore, so there is nothing to copy.",
         [("favorite", -1)] = "This item no longer exists. Refresh the page.",
     };
+
+    // Every message, plus the generic one for each code (used by the translation test).
+    internal static IEnumerable<string> All =>
+        ByAction.Values.Concat(Enumerable.Range(-11, 11).Select(Html.CodeMessage)).Distinct();
 
     public static string For(string? about, int code) =>
         about is not null && ByAction.TryGetValue((about, code), out var message) ? message : Html.CodeMessage(code);

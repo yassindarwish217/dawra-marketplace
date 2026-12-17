@@ -11,7 +11,7 @@ internal static class CustomerOrders
     {
         routes.MapGet("/orders", History);
         routes.MapGet("/orders/{id:int}", Detail);
-        routes.MapPost("/orders/{id:int}", Act);
+        routes.MapPost("/orders/{id:int}", Act).RequireRateLimiting("orders");
         routes.MapGet("/addresses", Addresses);
         routes.MapPost("/addresses", EditAddress);
     }
@@ -73,14 +73,21 @@ internal static class CustomerOrders
         var now = (DateTime)(await db.QueryAsync("SELECT GETDATE() AS now", ct)).Single()["now"]!;
         var content = $"<div class='tracking'>{Heading("Order tracking", $"Order {id}", order.Text("zone_name"))}</div>" +
             Message(ctx, ("cancelled", "Order cancelled. The refund was recorded."), ("feedback", "Feedback submitted. Thank you."), ("rated", "Rider rating submitted. Thank you.")) +
-            Panel("Order summary", $"<p class='status'>{Encode(order.Text("status"))}</p><p>Total {EGP(Number(order, "total_amount"))}" +
-                (Number(order, "discount_amount") > 0 ? $" (voucher saved {EGP(Number(order, "discount_amount"))})" : "") + $" · {Encode(order.Text("payment_method"))}</p>" +
-                (Number(order, "refunded_amount") > 0 ? $"<p>Refunded {EGP(Number(order, "refunded_amount"))}</p>" : ""));
+            Panel("Order summary", $"<p class='status'>{Encode(order.Text("status"))}</p>" +
+                $"<div class='sum'>Products <span>{EGP(parts.Sum(p => Number(p, "total_price")))}</span></div>" +
+                $"<div class='sum'>Delivery <span>{EGP(parts.Sum(p => Number(p, "delivery_fee")))}</span></div>" +
+                (Number(order, "discount_amount") > 0 ? $"<div class='sum saving'>Voucher <span>−{EGP(Number(order, "discount_amount"))}</span></div>" : "") +
+                $"<div class='sum'>Total · {Encode(order.Text("payment_method"))} <strong>{EGP(Number(order, "total_amount"))}</strong></div>" +
+                (Number(order, "refunded_amount") > 0 ? $"<div class='sum saving'>Refunded <span>{EGP(Number(order, "refunded_amount"))}</span></div>" : "") +
+                (order.Text("status") == "Cancelled" && Number(order, "discount_amount") > 0 ? "<p class='muted'>The voucher you used is back in your account.</p>" : ""));
         foreach (var part in parts)
         {
             string status = part.Text("status");
-            string body = Tracker(status, order.GetValueOrDefault("order_date"), part.GetValueOrDefault("assigned_at"), part.GetValueOrDefault("picked_up_at"), part.GetValueOrDefault("delivered_at")) +
+            // A cancelled part has no journey left to show, only its status.
+            string body = (status == "Cancelled" ? "" : Tracker(status, order.GetValueOrDefault("order_date"), part.GetValueOrDefault("assigned_at"), part.GetValueOrDefault("picked_up_at"), part.GetValueOrDefault("delivered_at"))) +
                 (status == "Placed" ? "<p class='status'>Awaiting store acceptance</p>" :
+                 status == "Accepted" ? "<p class='status'>The store is preparing your order. Finding a rider</p>" :
+                 status == "Cancelled" ? "<p class='status'>Cancelled</p>" :
                     $"<p class='status'>{Encode(status)}</p><p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>") +
                 $"<p>Products {EGP(Number(part, "total_price"))} · Delivery {EGP(Number(part, "delivery_fee"))}</p>";
             body += Estimate(status, order, part, zoneMinutes, now);
@@ -115,7 +122,7 @@ internal static class CustomerOrders
     // A zone average far above the promise (for example one very late delivery) is ignored so one outlier cannot push the estimate days ahead.
     private static string Estimate(string status, Row order, Row part, double zoneMinutes, DateTime now)
     {
-        if (status is not ("Placed" or "Assigned" or "Picked Up")) return "";
+        if (status is not ("Placed" or "Accepted" or "Assigned" or "Picked Up")) return "";
         int promise = Math.Max(1, part.Number("expected_delivery_time"));
         bool zoneUsable = zoneMinutes > 0 && zoneMinutes <= promise * 3;
         DateTime arrival;

@@ -31,7 +31,7 @@ public static partial class Shop
         routes.MapGet("/cards", Cards);
         routes.MapPost("/cards", AddCard);
         routes.MapPost("/checkout/review", Review);
-        routes.MapPost("/checkout/place", Place);
+        routes.MapPost("/checkout/place", Place).RequireRateLimiting("orders");
         routes.MapGet("/favorites", Favorites);
         routes.MapPost("/favorites", ToggleFavorite);
         CustomerOrders.Map(routes);
@@ -156,11 +156,24 @@ public static partial class Shop
         </article>
         """;
 
+    private static string QuantityControls(HttpContext ctx, Html html, Row row)
+    {
+        int quantity = row.Number("quantity"), product = row.Number("product_id");
+        var name = row.Text("product_name");
+        string Step(int to, string label, string aria) =>
+            html.Post(ctx, "/shop/cart", Hidden("action", "set") + Hidden("product_id", product) + Hidden("quantity", to), label,
+                ariaLabel: aria, formClass: "qty-step");
+        return "<div class='qty' role='group' aria-label='" + Encode("Quantity of " + name) + "'>" +
+            Step(quantity - 1, "−", quantity == 1 ? $"Remove {name}" : $"One less {name}") +
+            $"<output aria-live='polite'>{quantity}</output>" +
+            (quantity < 10 ? Step(quantity + 1, "+", $"One more {name}") : "") + "</div>";
+    }
+
     private static async Task<IResult> Cart(HttpContext ctx, Html html, Database db)
     {
         var ct = ctx.RequestAborted;
         var content = Heading("Customer", "My cart", "Review your items and choose how to pay.") +
-            Message(ctx, ("created", "Cart created."), ("added", "Product added to your cart."), ("removed", "Product removed."),
+            Message(ctx, ("created", "Cart created."), ("added", "Product added to your cart."), ("removed", "Product removed."), ("updated", "Quantity updated."),
                 ("changed", "The cart changed. Review the new total before placing the order."),
             ("reordered", "The available items of that order were copied into a new cart for the address you chose, and it is now your active address. Review them before checking out."));
         if (Profile(ctx).Number("active_address_id") == 0)
@@ -169,15 +182,17 @@ public static partial class Shop
         var items = await db.QueryAsync("SELECT * FROM dbo.h_CartItems(@cart) ORDER BY business_name, product_name", ct, Int("@cart", cart));
         if (items.Count == 0) return html.Page(ctx, "My cart", content + Panel("Your cart is empty", Link("/shop", "Find products", "button")));
         content += "<div class='checkout'><div>" + string.Concat(items.Select(row =>
-            CartLine(row, html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item"))));
+            CartLine(row, QuantityControls(ctx, html, row) +
+                html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item"))));
         content += $"<div class='sum'>Subtotal <strong>{EGP(items.Sum(row => Number(row, "line_total")))}</strong></div>" +
             Link("/shop", "Continue shopping", "text-link") + "</div><div>";
         var cards = await MyCards(ctx, db);
         var vouchers = await db.QueryAsync("SELECT * FROM dbo.h_MyVouchers(@id) ORDER BY expiry_date, promo_code", ct, Int("@id", UserId(ctx)));
         content += Panel("Payment", html.Post(ctx, "/shop/checkout/review", Pick("Payment method", "method", "Cash", "Card", "Wallet") +
-            Optional("Saved card", "card", cards.Select(c => (c.Text("card_id"), "•••• " + c.Text("last_four_digits") + " · " + c.Text("card_holder_name"))), "No card") +
+            Optional("Saved card", "card", cards.Select(c => (c.Text("card_id"), (c.Text("brand") is "Card" or "" ? "" : c.Text("brand") + " ") + "•••• " + c.Text("last_four_digits") + " · " + c.Text("card_holder_name"))), "No card") +
             Optional("Voucher", "voucher", vouchers.Select(v => (v.Text("voucher_id"), v.Text("promo_code") + " · " +
-                (v.Flag("is_percentage") ? $"{Number(v, "amount"):0.##}%" : EGP(Number(v, "amount"))) + " off")), "No voucher"), "Review order") +
+                (v.Flag("is_percentage") ? $"{Number(v, "amount"):0.##}% off" : EGP(Number(v, "amount")) + " off") +
+                " · until " + Format(v.GetValueOrDefault("expiry_date")))), vouchers.Count == 0 ? "No vouchers yet" : "No voucher"), "Review order") +
             Link("/shop/cards", "Manage saved cards", "text-link")) + "</div></div>";
         return html.Page(ctx, "My cart", content);
     }
@@ -193,6 +208,11 @@ public static partial class Shop
         if (!Positive(form.Field("product_id"), out int product)) return Done("/shop/cart", -1, "added", action == "remove" ? "removed" : "added-item");
         if (action == "remove" && cart > 0)
             return Done("/shop/cart", await db.ExecuteAsync("dbo.Remove_From_Cart", ct, Int("@cart_id", cart), Int("@product_id", product)), "removed");
+        if (action == "set" && cart > 0)
+            return !int.TryParse(form.Field("quantity"), out int wanted) || wanted is < 0 or > 10
+                ? Done("/shop/cart", -1, "updated")
+                : Done("/shop/cart", await db.ExecuteAsync("dbo.Set_Cart_Quantity", ct, Int("@cart_id", cart), Int("@product_id", product),
+                    Int("@quantity", wanted)), wanted == 0 ? "removed" : "updated");
         if (action != "add" || !Positive(form.Field("quantity"), out int quantity) || quantity > 10 || !form.Size("notes", 255, true))
             return Done("/shop/cart", -1, "added", "added-item");
         if (cart == 0)
@@ -204,6 +224,9 @@ public static partial class Shop
         }
         var code = await db.ExecuteAsync("dbo.Add_To_Cart", ct, Int("@cart_id", cart), Int("@product_id", product),
             Int("@quantity", quantity), Text("@notes", form.Field("notes"), 255));
+        // Quick add from a store menu returns to that menu.
+        var back = form.Field("back");
+        if (System.Text.RegularExpressions.Regex.IsMatch(back, "^/shop/business/[0-9]+$")) return Done(back, code, "added", "added-item");
         return Done("/shop/cart", code, "added", "added-item");
     }
 
@@ -215,9 +238,9 @@ public static partial class Shop
         var saved = await MyCards(ctx, db);
         var fields = Input("Cardholder name", "holder", 100) +
             Input("16-digit card number", "number", 16, "password", extra: "inputmode='numeric' pattern='[0-9]{16}' autocomplete='off'") +
-            Input("Expiration date", "expires", type: "date", extra: $"min='{DateTime.Today:yyyy-MM-dd}'");
-        return html.Page(ctx, "Saved cards", Heading("Customer", "Saved cards", "Only the last four digits of saved cards are displayed.") +
-            Message(ctx, ("saved", "Card saved.")) + Table("My cards", saved, ("card_holder_name", "Cardholder"), ("last_four_digits", "Last four digits"),
+            Input("Expiration date", "expires", type: "date", extra: $"min='{Clock.Today:yyyy-MM-dd}'");
+        return html.Page(ctx, "Saved cards", Heading("Customer", "Saved cards", "Dawra keeps only the brand and last four digits of a card, never the full number.") +
+            Message(ctx, ("saved", "Card saved.")) + Table("My cards", saved, ("card_holder_name", "Cardholder"), ("brand", "Brand"), ("last_four_digits", "Last four digits"),
                 ("expiration_date", "Expires")) + Panel("Add a card", html.Post(ctx, "/shop/cards", fields, "Save card")));
     }
 
@@ -237,7 +260,7 @@ public static partial class Shop
     {
         var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
         string method = form.Field("method");
-        if (method is not ("Cash" or "Card" or "Wallet")) return Done("/shop/cart", -1, "placed", "checkout");
+        if (method is not ("Cash" or "Card" or "Wallet")) return Done("/shop/cart", -12, "placed", "checkout");
         int? card = Positive(form.Field("card"), out int cardId) ? cardId : null;
         int? voucher = Positive(form.Field("voucher"), out int voucherId) ? voucherId : null;
         if (method == "Card" && card is null) return Done("/shop/cart", -7, "placed", "checkout");
@@ -246,8 +269,9 @@ public static partial class Shop
         if (cart == 0) return Done("/shop/cart", -9, "placed", "checkout");
         var ct = ctx.RequestAborted;
         if (card is not null && !(await MyCards(ctx, db)).Any(c => c.Number("card_id") == card)) return Done("/shop/cart", -7, "placed", "checkout");
-        if (voucher is not null && (await db.QueryAsync("SELECT voucher_id FROM dbo.h_MyVouchers(@id) WHERE voucher_id=@voucher", ct,
-            Int("@id", UserId(ctx)), Id("@voucher", voucher))).Count == 0) return Done("/shop/cart", -1, "placed", "checkout");
+        var chosen = voucher is null ? null : (await db.QueryAsync("SELECT promo_code FROM dbo.h_MyVouchers(@id) WHERE voucher_id=@voucher", ct,
+            Int("@id", UserId(ctx)), Id("@voucher", voucher))).SingleOrDefault();
+        if (voucher is not null && chosen is null) return Done("/shop/cart", -1, "placed", "checkout");
         var (items, subtotal, fee, discount) = await ReadQuote(ctx, db, cart, voucher);
         if (subtotal > 99999999.99m) return Done("/shop/cart", -11, "placed", "checkout");
         if (items.Count == 0) return Done("/shop/cart", -9, "placed", "checkout");
@@ -258,12 +282,16 @@ public static partial class Shop
             Profile(ctx).Text("active_address"), Profile(ctx).Number("active_zone_id"));
         string token = protection.CreateProtector("Shop.Checkout.v2").ToTimeLimitedDataProtector().Protect(JsonSerializer.Serialize(quote), TimeSpan.FromMinutes(10));
         var lines = string.Concat(items.Select(item => CartLine(item)));
+        var wallet = Number(Profile(ctx), "wallet_balance");
+        bool walletShort = method == "Wallet" && wallet < total;
         var summary = Panel("Order total", $"""
             <div class='sum'>Products <span>{EGP(subtotal)}</span></div>
-            <div class='sum'>Delivery <span>{EGP(fee * groups.Length)}</span></div>
-            <div class='sum'>Voucher <span>−{EGP(discount)}</span></div>
-            <div class='sum'>{Encode(method)} <strong>{EGP(total)}</strong></div>
-            """ + html.Post(ctx, "/shop/checkout/place", Hidden("quote", token), "Place order"));
+            <div class='sum'>Delivery · {groups.Length} {(groups.Length == 1 ? "store" : "stores")} <span>{EGP(fee * groups.Length)}</span></div>
+            """ + (chosen is null ? "" : $"<div class='sum saving'>Voucher {Encode(chosen.Text("promo_code"))} <span>−{EGP(discount)}</span></div>") + $"""
+            <div class='sum'>Total · {Encode(method)} <strong>{EGP(total)}</strong></div>
+            """ + (method == "Wallet" ? $"<p class='muted'>Wallet balance {EGP(wallet)}</p>" : "") +
+            (walletShort ? Notice("Your wallet balance does not cover this total. Go back and pay Cash or by card.") + Link("/shop/cart", "← Back to cart", "button")
+                : html.Post(ctx, "/shop/checkout/place", Hidden("quote", token), "Place order")));
         return html.Page(ctx, "Review order", Heading("Checkout", "Review your order", Profile(ctx).Text("active_address")) +
             $"<div class='checkout'><div>{lines}{Link("/shop/cart", "← Back to cart", "text-link")}</div>{summary}</div>");
     }

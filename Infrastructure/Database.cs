@@ -39,7 +39,26 @@ public sealed class Database(IConfiguration settings)
         return rows;
     }
 
+    // SQL Server error 1205: this transaction was chosen as a deadlock victim and rolled back. It is safe to run again.
+    private const int Deadlock = 1205;
+    private const int Attempts = 3;
+
     public async Task<int> ExecuteAsync(string procedure, CancellationToken ct, params SqlParameter[] parameters)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await ExecuteOnceAsync(procedure, ct, parameters);
+            }
+            catch (SqlException error) when (error.Number == Deadlock && attempt < Attempts)
+            {
+                await Task.Delay(Random.Shared.Next(40, 120) * attempt, ct);
+            }
+        }
+    }
+
+    private async Task<int> ExecuteOnceAsync(string procedure, CancellationToken ct, SqlParameter[] parameters)
     {
         await using var connection = await OpenAsync(ct);
         // Procedures use zero for success. Disposal also rolls back on cancellation or failure.
@@ -48,15 +67,40 @@ public sealed class Database(IConfiguration settings)
         command.Parameters.AddRange(parameters);
         var result = command.Parameters.Add("@return_value", SqlDbType.Int);
         result.Direction = ParameterDirection.ReturnValue;
-        await command.ExecuteNonQueryAsync(ct);
-        int code = (int)result.Value;
-        if (code == 0) await transaction.CommitAsync(ct);
-        else await transaction.RollbackAsync(ct);
-        return code;
+        try
+        {
+            await command.ExecuteNonQueryAsync(ct);
+            int code = (int)result.Value;
+            // The acting admin is @super_admin_id when present (then @admin_id is the admin being changed).
+            if (code == 0 && (parameters.FirstOrDefault(p => p.ParameterName == "@super_admin_id")
+                    ?? parameters.FirstOrDefault(p => p.ParameterName == "@admin_id")) is { Value: int admin })
+                await AuditAsync(connection, transaction, admin, procedure, parameters, ct);
+            if (code == 0) await transaction.CommitAsync(ct);
+            else await transaction.RollbackAsync(ct);
+            return code;
+        }
+        finally
+        {
+            // Free the parameters so a retry can attach them to a new command.
+            command.Parameters.Clear();
+        }
+    }
+
+    // Every successful admin action is written to dbo.AdminAudit in the same transaction.
+    private static async Task AuditAsync(SqlConnection connection, SqlTransaction transaction, int admin, string procedure,
+        SqlParameter[] parameters, CancellationToken ct)
+    {
+        var details = string.Join(", ", parameters.Where(p => p.ParameterName is not ("@super_admin_id" or "@return_value"))
+            .Select(p => $"{p.ParameterName.TrimStart('@')}={(p.Value is DBNull ? "" : Convert.ToString(p.Value, System.Globalization.CultureInfo.InvariantCulture))}"));
+        await using var audit = new SqlCommand("INSERT INTO dbo.AdminAudit (admin_id, action, details) VALUES (@a, @p, @d)", connection, transaction);
+        audit.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = admin });
+        audit.Parameters.Add(new SqlParameter("@p", SqlDbType.NVarChar, 100) { Value = procedure.Replace("dbo.", "") });
+        audit.Parameters.Add(new SqlParameter("@d", SqlDbType.NVarChar, 1000) { Value = details.Length > 1000 ? details[..1000] : details });
+        await audit.ExecuteNonQueryAsync(ct);
     }
 
     public static SqlParameter Text(string name, string? value, int size, bool fixedLength = false) =>
-        new(name, fixedLength ? SqlDbType.Char : SqlDbType.VarChar, size) { Value = string.IsNullOrEmpty(value) ? DBNull.Value : value };
+        new(name, fixedLength ? SqlDbType.Char : SqlDbType.NVarChar, size) { Value = string.IsNullOrEmpty(value) ? DBNull.Value : value };
     public static SqlParameter Int(string name, int value) => new(name, SqlDbType.Int) { Value = value };
     public static SqlParameter Date(string name, DateOnly? value) => new(name, SqlDbType.Date) { Value = (object?)value ?? DBNull.Value };
     public static SqlParameter Flag(string name, bool value) => new(name, SqlDbType.Bit) { Value = value };

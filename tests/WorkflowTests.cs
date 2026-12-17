@@ -39,6 +39,25 @@ public class ValidationTests
     }
 }
 
+// SQL tests run only when DawraTestConnection names an isolated DawraQA_ database; otherwise they are skipped.
+public sealed class SqlFactAttribute : FactAttribute
+{
+    public SqlFactAttribute() { if (!SqlDatabase.Available) Skip = SqlDatabase.Reason; }
+}
+
+public sealed class SqlTheoryAttribute : TheoryAttribute
+{
+    public SqlTheoryAttribute() { if (!SqlDatabase.Available) Skip = SqlDatabase.Reason; }
+}
+
+public static class SqlDatabase
+{
+    public const string Reason = "Set DawraTestConnection to an isolated, seeded DawraQA_ database to run SQL tests.";
+    public static string? Connection => Environment.GetEnvironmentVariable("DawraTestConnection");
+    public static bool Available => Connection is { } c &&
+        new SqlConnectionStringBuilder(c).InitialCatalog.StartsWith("DawraQA_", StringComparison.Ordinal);
+}
+
 public class SqlWorkflowTests
 {
     private const string Password = "DawraDemo123!";
@@ -48,21 +67,20 @@ public class SqlWorkflowTests
 
     public SqlWorkflowTests()
     {
-        var connection = Environment.GetEnvironmentVariable("DawraTestConnection");
-        if (connection is null || !new SqlConnectionStringBuilder(connection).InitialCatalog.StartsWith("DawraQA_", StringComparison.Ordinal))
-            throw new InvalidOperationException("Set DawraTestConnection to an isolated, seeded DawraQA_ database.");
+        if (!SqlDatabase.Available) throw new InvalidOperationException(SqlDatabase.Reason);
+        var connection = SqlDatabase.Connection;
         db = new Database(new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string,string?> { ["ConnectionStrings:Marketplace"] = connection }).Build());
         access = new AccountAccess(db, new PasswordHasher<string>(), NullLogger<AccountAccess>.Instance);
     }
 
-    [Theory]
+    [SqlTheory]
     [InlineData("Test-Acceptance.sql")]
     [InlineData("Test-Inventory.sql")]
     public async Task SqlRegressions(string file) =>
         await db.QueryAsync(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, file)), Ct);
 
-    [Theory]
+    [SqlTheory]
     [InlineData("Customer")]
     [InlineData("Partner")]
     [InlineData("Rider")]
@@ -78,7 +96,7 @@ public class SqlWorkflowTests
         Assert.Null(await access.AuthenticateAsync(name, Password, role == "Admin" ? "Customer" : "Admin", Ct));
     }
 
-    [Fact]
+    [SqlFact]
     public async Task LiftingBlacklistDoesNotReviveOldSession()
     {
         var principal = await access.AuthenticateAsync("user23_demo", Password, "Customer", Ct);
@@ -97,7 +115,7 @@ public class SqlWorkflowTests
         Assert.False(await access.IsCurrentAsync(principal, Ct));
     }
 
-    [Fact]
+    [SqlFact]
     public async Task StaleQuoteFailsAndConcurrentRetriesOnlyDeductOnce()
     {
         var name = "qa" + Guid.NewGuid().ToString("N")[..16];
