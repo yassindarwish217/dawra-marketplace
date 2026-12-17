@@ -1,11 +1,11 @@
 # English text<TAB>Arabic text. Lines starting with # are comments. A key ending in a space is a prefix.
-A Zone Admin can only blacklist customers whose active address is in their zone.	مسؤول المنطقة يقدر يحظر العملاء اللي عنوانهم النشط في منطقته فقط.
-A Zone Admin can only suspend businesses in their own zone.	مسؤول المنطقة يقدر يوقف المتاجر اللي في منطقته فقط.
-A business in your cart does not deliver to your active address. Remove its products or change your active address.	فيه متجر في سلتك لا يوصّل لعنوانك النشط. احذف منتجاته أو غيّر عنوانك.
+A Zone Admin can only blacklist customers whose active address is in their zone.	يمكن لمسؤول المنطقة حظر العملاء الذين يقع عنوانهم النشط في منطقته فقط.
+A Zone Admin can only suspend businesses in their own zone.	يمكن لمسؤول المنطقة إيقاف المتاجر الموجودة في منطقته فقط.
+A business in your cart does not deliver to your active address. Remove its products or change your active address.	يوجد متجر في سلتك لا يوصّل إلى عنوانك النشط. احذف منتجاته أو غيّر عنوانك.
 A business needs at least one phone number. Add another one before removing this one.	لازم يكون للمتجر رقم هاتف واحد على الأقل. أضف رقمًا آخر قبل حذف هذا الرقم.
 A delivery zone is required. Registration opens once an admin adds a zone.	لازم تختار منطقة توصيل. التسجيل يفتح بعد ما المسؤول يضيف منطقة.
 A username, email, plate or license is already registered. Check your details.	اسم المستخدم أو البريد أو رقم اللوحة أو الرخصة مسجّل من قبل. راجع بياناتك.
-A zone with this name already exists. Choose another name.	فيه منطقة بنفس الاسم. اختر اسمًا آخر.
+A zone with this name already exists. Choose another name.	توجد منطقة بنفس الاسم. اختر اسمًا آخر.
 Accept order	قبول الطلب
 Accepted	تم القبول
 Access	الوصول
@@ -36,7 +36,7 @@ All categories	كل الفئات
 All order totals reconcile.	كل إجماليات الطلبات مطابقة.
 All orders	كل الطلبات
 Amount	المبلغ
-An order on its way uses this address, so it cannot be changed until that order is delivered or cancelled.	فيه طلب في الطريق على هذا العنوان، فلا يمكن تعديله حتى يتم التوصيل أو الإلغاء.
+An order on its way uses this address, so it cannot be changed until that order is delivered or cancelled.	يوجد طلب في الطريق إلى هذا العنوان، لذلك لا يمكن تعديله حتى يتم توصيله أو إلغاؤه.
 Approve	موافقة
 Assign or move a Zone Admin	تعيين أو نقل مسؤول منطقة
 Assign zone	تعيين المنطقة
@@ -193,7 +193,7 @@ Go available, manage deliveries, and track your earnings.	ابدأ استقبا�
 Go unavailable	أوقف استقبال الطلبات
 Gross product sales	إجمالي مبيعات المنتجات
 Gross sales (EGP)	إجمالي المبيعات (ج.م)
-Headline	العنوان
+Headline	عنوان التقييم
 History & earnings	السجل والأرباح
 History and earnings	السجل والأرباح
 In delivery	في الطريق
@@ -444,7 +444,7 @@ Update	تحديث
 Update business	تحديث المتجر
 Update fee	تحديث الرسوم
 Update stock	تحديث المخزون
-Use 12 to 128 characters. You stay signed in here and are signed out everywhere else.	استخدم من 12 إلى 128 حرفًا. هتفضل مسجّل هنا وهيتم تسجيل خروجك من أي مكان آخر.
+Use 12 to 128 characters. You stay signed in here and are signed out everywhere else.	استخدم من 12 إلى 128 حرفًا. ستبقى مسجّلًا هنا وسيتم تسجيل خروجك من أي جهاز آخر.
 User directory	دليل المستخدمين
 Username	اسم المستخدم
 Vehicle type	نوع المركبة
@@ -630,12 +630,12 @@ Check the admin details: every field except the middle name is required, the pho
 Check the application: name, zone, hours, expected delivery minutes and the type details (cuisine and food category, or pharmacy type) are required, and a phone must be 11 digits.	راجع الطلب: الاسم والمنطقة والمواعيد ودقائق التوصيل المتوقعة وتفاصيل النوع (المطبخ وفئة الطعام أو نوع الصيدلية) مطلوبة، والهاتف 11 رقمًا.
 Enter a name, a category and a price above 0. If the product has a discount, the price must be at least twice the discount.	أدخل الاسم والفئة وسعرًا أكبر من 0. لو للمنتج خصم، لازم السعر يكون ضعف الخصم على الأقل.
 The discount must be between 0 and 50% of the price. Enter a smaller amount.	لازم الخصم يكون بين 0 و50% من السعر. أدخل مبلغًا أقل.
-Something in your cart changed: a product or business is unavailable, a business is closed now, the voucher was used, or your active address changed. Review the cart and try again.	فيه حاجة اتغيرت في سلتك: منتج أو متجر غير متاح، أو متجر مغلق الآن، أو القسيمة اتستخدمت، أو عنوانك النشط اتغير. راجع السلة وحاول مرة أخرى.
+Something in your cart changed: a product or business is unavailable, a business is closed now, the voucher was used, or your active address changed. Review the cart and try again.	تغيّر شيء في سلتك: منتج أو متجر غير متاح، أو متجر مغلق الآن، أو القسيمة مستخدمة، أو تغيّر عنوانك النشط. راجع السلة وحاول مرة أخرى.
 The payment cannot be made. Choose a saved card that has not expired, pay Cash, or make sure your wallet balance covers the total.	تعذّر الدفع. اختر بطاقة محفوظة غير منتهية، أو ادفع كاش، أو تأكد أن رصيد محفظتك يغطي الإجمالي.
 Kitchen board	لوحة المطبخ
 New	جديد
 Preparing	قيد التحضير
-Rider coming	المندوب جاي
+Rider coming	المندوب قادم
 On the way	في الطريق
 Accept to start preparing.	اقبل الطلب لتبدأ التحضير.
 Waiting for a free rider.	في انتظار مندوب متاح.
@@ -643,8 +643,7 @@ Have it ready at the counter.	جهّزه على الكاونتر.
 The rider has it.	الطلب مع المندوب.
 Nothing here.	لا يوجد شيء هنا.
 Store	المتجر
-Customer	العميل
-You're online. New deliveries appear here by themselves.	أنت متصل. التوصيلات الجديدة هتظهر هنا تلقائيًا.
+You're online. New deliveries appear here by themselves.	أنت متصل. ستظهر التوصيلات الجديدة هنا تلقائيًا.
 Go available to receive deliveries.	ابدأ استقبال الطلبات لتصلك التوصيلات.
 Zone health	حالة المناطق
 Zone health map	خريطة حالة المناطق
@@ -658,3 +657,18 @@ Switch to dark theme	التبديل للمظهر الداكن
 Add phone	إضافة الرقم
 Phone number added.	تمت إضافة رقم الهاتف.
 Enter an 11-digit phone number.	أدخل رقم هاتف من 11 رقمًا.
+Voucher 	قسيمة 
+until 	حتى 
+Wallet balance 	رصيد المحفظة 
+No vouchers yet	لا توجد قسائم بعد
+Your wallet balance does not cover this total. Go back and pay Cash or by card.	رصيد محفظتك لا يكفي لهذا الإجمالي. ارجع وادفع كاش أو بالبطاقة.
+Products	المنتجات
+Refunded	المبلغ المسترد
+The voucher you used is back in your account.	تمت إعادة القسيمة التي استخدمتها إلى حسابك.
+Added to your cart.	تمت الإضافة إلى سلتك.
+Products with units in stock appear in your store straight away.	المنتجات المتوفر منها وحدات تظهر في متجرك فورًا.
+Rider rating	تقييم المندوب
+♡ Save business	♡ احفظ المتجر
+No reviews yet.	لا توجد تقييمات بعد.
+running late, it should arrive any minute	متأخر قليلًا، سيصل في أي لحظة
+Back to cart	العودة إلى السلة

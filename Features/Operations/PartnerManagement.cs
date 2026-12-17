@@ -58,8 +58,8 @@ internal static class PartnerManagement
                 "</ul>") + Form("add-phone", Phone(), "Add phone") +
                 "<p class='muted'>A business keeps at least one phone number. Leave Website empty and save to remove it.</p>");
         var products = await db.QueryAsync("SELECT * FROM dbo.h_MyProducts(@id) ORDER BY product_name", c.RequestAborted, Int("@id", UserId(c)));
-        content += Panel("Add a product", "<p>Set the stock count after creating a product to list it in the store.</p>" +
-            Form("product", ProductFields(null), "Add product"));
+        content += Panel("Add a product", "<p>Products with units in stock appear in your store straight away.</p>" +
+            Form("product", ProductFields(null) + FieldInput("Units in stock", "units", "number", "min='0' max='100000' value='0'"), "Add product"));
         content += "<h2 id='inventory'>Inventory</h2><div class='inventory'>";
         foreach (var product in products)
         {
@@ -128,7 +128,9 @@ internal static class PartnerManagement
                 Amount(f.Field("price"), out var price) && price > 0:
                 code = await db.ExecuteAsync("dbo.Upsert_Product", ct, Int("@business_id", business.Number("business_id")), Id("@product_id", productId),
                     Text("@name", f.Field("name"), 100), Text("@description", f.Field("description"), 255), Text("@category", f.Field("category"), 50),
-                    Money("@price", price), Flag("@is_available", product?.Flag("is_available") ?? true));
+                    Money("@price", price), Flag("@is_available", product?.Flag("is_available") ?? true),
+                    // A new product can be stocked straight away; existing stock is changed with Update stock.
+                    Id("@stock", productId is null && int.TryParse(f.Field("units"), out int opening) && opening >= 0 ? opening : null));
                 break;
             case "inventory" when productId.HasValue && int.TryParse(f.Field("units"), out int units) && units >= 0 &&
                 int.TryParse(f.Field("expected"), out int expected):

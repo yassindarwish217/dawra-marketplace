@@ -79,7 +79,7 @@ public static class Workspaces
             (profile.Text("role") == "Super Admin" ? Link("/admin/users", "User directory") : "")) +
             Flash(context, new Dictionary<string, string> { ["approved"] = "Business approved.", ["rejected"] = "Business rejected." }) +
             "<section aria-labelledby='health'><h2 id='health'>Platform health today</h2><div class='metric-grid'>" +
-            string.Concat(metrics.Select(m => Metric(m.Label, Format(snapshot?.GetValueOrDefault(m.Key))))) + "</div></section>" +
+            string.Concat(metrics.Select(m => Metric(m.Label, snapshot?.GetValueOrDefault(m.Key) is decimal minutes ? $"{minutes:0}" : Format(snapshot?.GetValueOrDefault(m.Key))))) + "</div></section>" +
             ZoneMap(zones) +
             (discrepancies.Count == 0 ? Notice("All order totals reconcile.", true) : Notice("Some order totals do not match. Review the discrepancies below.") +
                 Table("Order discrepancies", discrepancies, ("order_id", "Order"), ("expected_total", "Expected"), ("order_total", "Recorded"), ("payment_amount", "Paid"))) +

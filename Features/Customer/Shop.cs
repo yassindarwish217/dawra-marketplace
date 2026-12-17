@@ -189,9 +189,10 @@ public static partial class Shop
         var cards = await MyCards(ctx, db);
         var vouchers = await db.QueryAsync("SELECT * FROM dbo.h_MyVouchers(@id) ORDER BY expiry_date, promo_code", ct, Int("@id", UserId(ctx)));
         content += Panel("Payment", html.Post(ctx, "/shop/checkout/review", Pick("Payment method", "method", "Cash", "Card", "Wallet") +
-            Optional("Saved card", "card", cards.Select(c => (c.Text("card_id"), c.Text("brand") + " •••• " + c.Text("last_four_digits") + " · " + c.Text("card_holder_name"))), "No card") +
+            Optional("Saved card", "card", cards.Select(c => (c.Text("card_id"), (c.Text("brand") is "Card" or "" ? "" : c.Text("brand") + " ") + "•••• " + c.Text("last_four_digits") + " · " + c.Text("card_holder_name"))), "No card") +
             Optional("Voucher", "voucher", vouchers.Select(v => (v.Text("voucher_id"), v.Text("promo_code") + " · " +
-                (v.Flag("is_percentage") ? $"{Number(v, "amount"):0.##}%" : EGP(Number(v, "amount"))) + " off")), "No voucher"), "Review order") +
+                (v.Flag("is_percentage") ? $"{Number(v, "amount"):0.##}% off" : EGP(Number(v, "amount")) + " off") +
+                " · until " + Format(v.GetValueOrDefault("expiry_date")))), vouchers.Count == 0 ? "No vouchers yet" : "No voucher"), "Review order") +
             Link("/shop/cards", "Manage saved cards", "text-link")) + "</div></div>";
         return html.Page(ctx, "My cart", content);
     }
@@ -223,6 +224,9 @@ public static partial class Shop
         }
         var code = await db.ExecuteAsync("dbo.Add_To_Cart", ct, Int("@cart_id", cart), Int("@product_id", product),
             Int("@quantity", quantity), Text("@notes", form.Field("notes"), 255));
+        // Quick add from a store menu returns to that menu.
+        var back = form.Field("back");
+        if (System.Text.RegularExpressions.Regex.IsMatch(back, "^/shop/business/[0-9]+$")) return Done(back, code, "added", "added-item");
         return Done("/shop/cart", code, "added", "added-item");
     }
 
@@ -265,8 +269,9 @@ public static partial class Shop
         if (cart == 0) return Done("/shop/cart", -9, "placed", "checkout");
         var ct = ctx.RequestAborted;
         if (card is not null && !(await MyCards(ctx, db)).Any(c => c.Number("card_id") == card)) return Done("/shop/cart", -7, "placed", "checkout");
-        if (voucher is not null && (await db.QueryAsync("SELECT voucher_id FROM dbo.h_MyVouchers(@id) WHERE voucher_id=@voucher", ct,
-            Int("@id", UserId(ctx)), Id("@voucher", voucher))).Count == 0) return Done("/shop/cart", -1, "placed", "checkout");
+        var chosen = voucher is null ? null : (await db.QueryAsync("SELECT promo_code FROM dbo.h_MyVouchers(@id) WHERE voucher_id=@voucher", ct,
+            Int("@id", UserId(ctx)), Id("@voucher", voucher))).SingleOrDefault();
+        if (voucher is not null && chosen is null) return Done("/shop/cart", -1, "placed", "checkout");
         var (items, subtotal, fee, discount) = await ReadQuote(ctx, db, cart, voucher);
         if (subtotal > 99999999.99m) return Done("/shop/cart", -11, "placed", "checkout");
         if (items.Count == 0) return Done("/shop/cart", -9, "placed", "checkout");
@@ -277,12 +282,16 @@ public static partial class Shop
             Profile(ctx).Text("active_address"), Profile(ctx).Number("active_zone_id"));
         string token = protection.CreateProtector("Shop.Checkout.v2").ToTimeLimitedDataProtector().Protect(JsonSerializer.Serialize(quote), TimeSpan.FromMinutes(10));
         var lines = string.Concat(items.Select(item => CartLine(item)));
+        var wallet = Number(Profile(ctx), "wallet_balance");
+        bool walletShort = method == "Wallet" && wallet < total;
         var summary = Panel("Order total", $"""
             <div class='sum'>Products <span>{EGP(subtotal)}</span></div>
-            <div class='sum'>Delivery <span>{EGP(fee * groups.Length)}</span></div>
-            <div class='sum'>Voucher <span>−{EGP(discount)}</span></div>
-            <div class='sum'>{Encode(method)} <strong>{EGP(total)}</strong></div>
-            """ + html.Post(ctx, "/shop/checkout/place", Hidden("quote", token), "Place order"));
+            <div class='sum'>Delivery · {groups.Length} {(groups.Length == 1 ? "store" : "stores")} <span>{EGP(fee * groups.Length)}</span></div>
+            """ + (chosen is null ? "" : $"<div class='sum saving'>Voucher {Encode(chosen.Text("promo_code"))} <span>−{EGP(discount)}</span></div>") + $"""
+            <div class='sum'>Total · {Encode(method)} <strong>{EGP(total)}</strong></div>
+            """ + (method == "Wallet" ? $"<p class='muted'>Wallet balance {EGP(wallet)}</p>" : "") +
+            (walletShort ? Notice("Your wallet balance does not cover this total. Go back and pay Cash or by card.") + Link("/shop/cart", "← Back to cart", "button")
+                : html.Post(ctx, "/shop/checkout/place", Hidden("quote", token), "Place order")));
         return html.Page(ctx, "Review order", Heading("Checkout", "Review your order", Profile(ctx).Text("active_address")) +
             $"<div class='checkout'><div>{lines}{Link("/shop/cart", "← Back to cart", "text-link")}</div>{summary}</div>");
     }

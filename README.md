@@ -10,7 +10,7 @@ A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**.
 
 | Role | Features |
 | --- | --- |
-| Customer | Search and filter by area, category, availability or promotion. Save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
+| Customer | Search and filter by area, category, availability or promotion. Add items in one tap from a store menu, see the cart count in the menu bar, save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
 | Partner | A kitchen board with New, Preparing, Rider coming and On the way columns, ticket timers and late-order warnings. Manage stock, discounts, phones and website, and inspect sales by product. |
 | Rider | A phone-first screen: one switch to go online, today's numbers and a job card per delivery with the store-to-door route. Deliveries arrive by themselves while online. |
 | Admin | A Cairo zone health map, business approvals, vouchers, customer access, an activity log of admin actions, and reports. Zone admins have a narrower scope than super admins. |
@@ -19,7 +19,7 @@ A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**.
 
 1. Checkout never waits for a rider. Each store accepts its part, which then waits as *Preparing*.
 2. A rider is assigned as soon as one in the zone is free (at most three live deliveries each): when a store accepts, when a rider goes online, when a rider finishes a delivery, and every 15 seconds in the background.
-3. Parts no store accepts within 20 minutes are cancelled and refunded automatically.
+3. Parts no store accepts within 20 minutes are cancelled and refunded automatically. A cancelled part refunds its products and delivery minus its share of any voucher discount; when the whole order is cancelled, everything paid comes back and the voucher returns to the customer.
 4. Every status change is recorded in `dbo.OrderEvent`; open pages refresh live through server-sent events.
 
 Settings live in `appsettings.json` (`Orders:DispatchSeconds`, `Orders:AutoCancelMinutes`, `Orders:BackgroundWork`, `Database:AutoMigrate`, `Database:SeedDemoData`).

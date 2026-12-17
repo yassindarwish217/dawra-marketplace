@@ -81,7 +81,9 @@ h1, h2, h3, .brand, .eyebrow, nav, button, .button, .status, th { font-family: '
   background: var(--paper); border-color: var(--line); color: var(--ink); }
 .panel, .metric, .store-card, .order-card, .role-card { box-shadow: var(--shadow); }
 .store-card:hover, .store-card:focus-within, .dish:hover { border-color: var(--lantern); box-shadow: 0 10px 30px rgba(244,166,42,.18); }
-.page-heading { background: linear-gradient(135deg, var(--lantern-soft), var(--paper)); border: 1px solid var(--line); }
+/* Page titles sit on the page itself, without a box around them. */
+.page-heading { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 6px 0 4px; margin-bottom: 26px; }
+.tracking .page-heading { border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(20px, 4vw, 42px); }
 .page-heading > p:last-child, .role-card p, .hero-description { color: var(--muted); }
 .muted, .metric span, .store-card p, .store-card-foot, .order-card p, .record p { color: var(--muted); }
 .metric { border-inline-start: 6px solid var(--lantern); }
@@ -125,7 +127,7 @@ tbody tr:nth-child(even), :is([data-role=Partner], [data-role=Admin], [data-role
 .hero-media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20,33,61,.55), transparent 45%); }
 [dir='rtl'] .hero-media::after { background: linear-gradient(-90deg, rgba(20,33,61,.55), transparent 45%); }
 .role-card, .role-card.partner, .role-card.rider, .role-card.admin, .role-card.customer { background: var(--paper); border: 1px solid var(--line); }
-.role-card { border-top: 6px solid var(--lantern); }
+.role-card, .role-card.customer, .role-card.partner, .role-card.rider, .role-card.admin { border-top-width: 4px; border-top-color: var(--lantern); }
 .role-card.partner { border-top-color: var(--brick); }
 .role-card.rider { border-top-color: var(--nile); }
 .role-card.admin { border-top-color: var(--night); }
@@ -166,6 +168,9 @@ tbody tr:nth-child(even), :is([data-role=Partner], [data-role=Admin], [data-role
 [dir='rtl'] .skip { left: auto; right: 12px; }
 [dir='rtl'] .hero-media img { transform: scaleX(-1); }
 [dir='rtl'] .tracking .page-heading { background-position: left center; }
+/* Role dashboards: the courier picture moves to the left and faces the text. */
+[dir='rtl'] .dashboard::after { inset: 0 56% 0 0; transform: scaleX(-1); }
+@media (max-width: 579px) { [dir='rtl'] .tracking .page-heading { padding-right: clamp(20px, 4vw, 42px); padding-left: 46%; } }
 [dir='rtl'] .button span[aria-hidden] { transform: scaleX(-1); display: inline-block; }
 :lang(ar) [dir='ltr'], :lang(ar) input[type=tel], :lang(ar) input[type=email], :lang(ar) input[name=username] { direction: ltr; text-align: end; }
 
@@ -273,3 +278,17 @@ body[data-role] { --accent: var(--lantern-soft); }
 .role-card { transition: transform .2s ease, box-shadow .2s ease; }
 .role-card:hover, .role-card:focus-within { transform: translateY(-6px); box-shadow: 0 14px 34px rgba(20,33,61,.14); }
 @media (prefers-reduced-motion: reduce) { .role-card { transition: none; } .role-card:hover, .role-card:focus-within { transform: none; } }
+
+/* Checkout: the saved-card list only matters when paying by card. */
+form:has(select[name='method']):not(:has(select[name='method'] option[value='Card']:checked)) label:has(select[name='card']) { display: none; }
+.sum.saving span { color: var(--nile); font-weight: 700; }
+/* Store menu: the card opens the product, the round button adds one to the cart. */
+article.dish { position: relative; padding: 0; }
+.dish-link { display: flex; align-items: center; gap: 18px; padding: 14px; padding-inline-end: 62px; text-decoration: none; color: inherit; flex: 1; min-width: 0; }
+.quick-add { position: absolute; inset-block-end: 12px; inset-inline-end: 12px; margin: 0; }
+.quick-add button { width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; font-size: 1.4rem; line-height: 1; background: var(--lantern); color: var(--night); border: 0; }
+.quick-add button:hover { transform: scale(1.08); }
+.dish-link s, .dish-link strong { white-space: nowrap; }
+/* Number of items in the cart, next to the Cart link. */
+.badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-inline-start: 6px; border-radius: 10px; background: var(--lantern); color: var(--night); font-size: .75rem; font-weight: 800; line-height: 1; }
+th, td { text-align: start; }

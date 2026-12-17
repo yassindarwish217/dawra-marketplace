@@ -70,7 +70,7 @@ public sealed class Html(IAntiforgery antiforgery)
         (context.Request.Path.Value?.TrimEnd('/') is "/partner" or "/rider" or "/admin" or "/customer" ||
          context.Request.Path.StartsWithSegments("/shop/orders"));
 
-    public static string NavLink(HttpContext context, string url, string label)
+    public static string NavLink(HttpContext context, string url, string label, int badge = 0)
     {
         var path = context.Request.Path.Value?.TrimEnd('/');
         bool current = url switch
@@ -79,7 +79,8 @@ public sealed class Html(IAntiforgery antiforgery)
             "/shop" => path == "/shop" || context.Request.Path.StartsWithSegments("/shop/business") || context.Request.Path.StartsWithSegments("/shop/product"),
             _ => context.Request.Path.StartsWithSegments(url)
         };
-        return $"<a href='{Encode(url)}'{(current ? " aria-current='page'" : "")}>{Encode(label)}</a>";
+        return $"<a href='{Encode(url)}'{(current ? " aria-current='page'" : "")}>{Encode(label)}" +
+            (badge > 0 ? $"<span class='badge'>{badge}</span>" : "") + "</a>";
     }
 
     public static string Input(string label, string name, int length = 0, string type = "text", bool required = true, string extra = "") =>
