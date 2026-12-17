@@ -54,6 +54,8 @@ internal static class Messages
         [("registered", -3)] = "Only a signed-in partner can register a business.",
         [("password", -1)] = "The new passwords must match and be 12 to 128 characters long.",
         [("password", -3)] = "Your current password is wrong.",
+        [("add-phone", -1)] = "Enter an 11-digit phone number.",
+        [("add-phone", -2)] = "This phone number is already saved for your business.",
         [("phone", -1)] = "That phone number is not saved for your business.",
         [("phone", -4)] = "A business needs at least one phone number. Add another one before removing this one.",
         [("updated", -4)] = "This cart can no longer be changed. Check your active address.",

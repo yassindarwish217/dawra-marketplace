@@ -131,6 +131,9 @@ public class SqlCartAndRefundTests
             Assert.Null((await db.QueryAsync("SELECT link_website FROM dbo.Business WHERE business_id=@b", Ct, Int("@b", id))).Single()["link_website"]);
 
             Assert.Equal(0, await Remove("01099990000"));
+            Assert.Equal(0, await db.ExecuteAsync("dbo.Add_Business_Phone", Ct, Int("@business_id", id), Text("@phone", "01099990000", 11, true)));
+            Assert.Equal(-2, await db.ExecuteAsync("dbo.Add_Business_Phone", Ct, Int("@business_id", id), Text("@phone", "01099990000", 11, true)));
+            Assert.Equal(0, await Remove("01099990000"));
             Assert.Equal(-1, await Remove("01099990000"));
             foreach (var phone in phones.Skip(1)) Assert.Equal(0, await Remove(phone));
             Assert.Equal(-4, await Remove(phones[0]));

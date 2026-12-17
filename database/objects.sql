@@ -828,6 +828,18 @@ begin
 end;
 GO
 
+-- Add_Business_Phone: save one more contact number for a business.
+CREATE OR ALTER PROCEDURE Add_Business_Phone @business_id INT, @phone CHAR(11)
+as
+BEGIN
+    IF @phone IS NULL OR LEN(@phone) <> 11 OR @phone LIKE '%[^0-9]%' RETURN -1;
+    IF NOT EXISTS (SELECT 1 FROM Business WHERE business_id = @business_id) RETURN -1;
+    IF EXISTS (SELECT 1 FROM Business_Phone WHERE business_id = @business_id AND phone = @phone) RETURN -2;
+    INSERT INTO Business_Phone (business_id, phone) VALUES (@business_id, @phone);
+    RETURN 0;
+END;
+GO
+
 -- Remove_Business_Phone: a business always keeps at least one phone number.
 CREATE OR ALTER PROCEDURE Remove_Business_Phone @business_id INT, @phone CHAR(11)
 as
