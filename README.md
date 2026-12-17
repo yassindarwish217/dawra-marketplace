@@ -4,7 +4,7 @@ A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**.
 
 [Run locally](#run-locally) · [Try an order](#try-an-order) · [Architecture](#architecture) · [Database design](#database-design) · [Tests](#tests)
 
-![Dawra homepage with Cairo courier artwork and four role sign-ins](docs/screenshots/homepage.jpg)
+![Dawra homepage with the Cairo courier artwork and the four roles](docs/screenshots/homepage.jpg)
 
 ## What each role can do
 
@@ -26,15 +26,19 @@ Settings live in `appsettings.json` (`Orders:DispatchSeconds`, `Orders:AutoCance
 
 ## Screenshots
 
-The following captures show version 1 of the interface with synthetic data; the current version uses the dusk design and the Arabic switch. The delivered order and inventory reflect activity after setup.
+Captured from the current version with the demo data.
 
-![Customer browsing restaurants and a pharmacy in Maadi with prices and delivery estimates](docs/screenshots/browse.jpg)
+![Customer browsing restaurants and a pharmacy in Maadi, with offers and one-tap delivery details](docs/screenshots/browse.jpg)
 
-| [Partner dashboard](docs/screenshots/partner.jpg) | [Rider assignments](docs/screenshots/rider.jpg) |
+| [Partner kitchen board](docs/screenshots/partner.jpg) | [Rider phone screen](docs/screenshots/rider.jpg) |
 | --- | --- |
-| ![Nile Kitchen orders and stock](docs/screenshots/partner.jpg) | ![Assigned deliveries and rider earnings](docs/screenshots/rider.jpg) |
+| ![Nile Kitchen with a new order waiting on the kitchen board](docs/screenshots/partner.jpg) | ![Rider job card with the store-to-door route](docs/screenshots/rider.jpg) |
 
-[Admin dashboard](docs/screenshots/admin.jpg) · [Delivered order and feedback](docs/screenshots/delivery.jpg) · [Mobile order history](docs/screenshots/mobile-history.jpg)
+| [Arabic, dark theme](docs/screenshots/arabic-dark.jpg) | [Admin zone health, dark theme](docs/screenshots/admin.jpg) |
+| --- | --- |
+| ![The store list in Arabic, right to left, in the dark theme](docs/screenshots/arabic-dark.jpg) | ![Admin operations page with the Cairo zone health map](docs/screenshots/admin.jpg) |
+
+[Order tracking in Arabic](docs/screenshots/delivery.jpg) · [Mobile order history](docs/screenshots/mobile-history.jpg)
 
 ## Run locally
 
