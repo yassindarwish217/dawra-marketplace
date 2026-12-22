@@ -8,7 +8,7 @@ using static Marketplace.Database;
 
 namespace Dawra.Tests;
 
-// One regression test per bug in MASTER_GOAL.md. Each failed on v1-original.
+// One regression test per bug found in review. Each failed on v1-original.
 public class MessageTests
 {
     [Theory]
