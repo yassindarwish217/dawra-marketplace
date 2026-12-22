@@ -22,7 +22,7 @@ A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**.
 3. Parts no store accepts within 20 minutes are cancelled and refunded automatically. A cancelled part refunds its products and delivery minus its share of any voucher discount; when the whole order is cancelled, everything paid comes back and the voucher returns to the customer.
 4. Every status change is recorded in `dbo.OrderEvent`; open pages refresh live through server-sent events.
 
-Settings live in `appsettings.json` (`Orders:DispatchSeconds`, `Orders:AutoCancelMinutes`, `Orders:BackgroundWork`, `Database:AutoMigrate`, `Database:SeedDemoData`).
+Change these in `appsettings.json`: `Orders:DispatchSeconds`, `Orders:AutoCancelMinutes` and `Orders:BackgroundWork` (not listed there by default, so the values above apply), `Database:AutoMigrate` and `Database:SeedDemoData`.
 
 ## Screenshots
 
@@ -78,7 +78,7 @@ The seed provides 24 fictional accounts, eight businesses, 20 products priced in
 ## Try an order
 
 1. Sign in as the customer and open **Cart**. Remove Panadol Extra so only Nile Kitchen remains. Choose **Cash**, review the total and place the order. Note its number.
-2. Log out and sign in as the partner. Accept that number under **Incoming orders**. Dawra assigns an available rider in the delivery zone.
+2. Log out and sign in as the partner. Accept that number in the **New** column of the **Kitchen board**. Dawra assigns an available rider in the delivery zone.
 3. Sign in as the rider. Find the same number, mark it picked up, then mark it delivered. The seeded assignment can change if other orders or rider availability change.
 4. Return as the customer and open **Orders → Past**. View the delivered order, rate the rider or leave a review. The admin dashboard shows the remaining live queue.
 
@@ -111,7 +111,7 @@ flowchart LR
 
 ## Database design
 
-The [SQL schema](database/schema.sql) has 25 tables. This diagram focuses on the order path. Role tables extend Users, and each store belongs to a delivery zone.
+The [SQL schema](database/schema.sql) has 25 tables, and the [migrations](database/migrations) add three more for order events, the admin log and an app secret. This diagram focuses on the order path. Role tables extend Users, and each store belongs to a delivery zone.
 
 ```mermaid
 erDiagram
