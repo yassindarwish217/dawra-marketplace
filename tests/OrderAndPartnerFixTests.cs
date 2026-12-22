@@ -6,7 +6,7 @@ using static Marketplace.Database;
 
 namespace Dawra.Tests;
 
-// Regression tests for bugs 6 to 10 in MASTER_GOAL.md.
+// Regression tests for the order and partner bugs found in review.
 public class ReturnAndClockTests
 {
     [Theory]
