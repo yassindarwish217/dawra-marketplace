@@ -23,7 +23,8 @@ internal static class Messages
         [("reinstate", -4)] = "This business is not suspended anymore. Refresh the page.",
         [("issue", -1)] = "Check the voucher: choose a customer, enter a promo code and an amount above 0 (a percentage must be between 1 and 100), and pick an expiry date that is not in the past.",
         [("issue", -2)] = "This promo code already exists. Choose another code.",
-        [("issue", -3)] = "This customer is blacklisted, so they cannot receive vouchers. Lift the blacklist first.",
+        [("issue", -3)] = "A Zone Admin can only issue vouchers to customers whose active address is in their zone.",
+        [("issue", -4)] = "This customer is blacklisted, so they cannot receive vouchers. Lift the blacklist first.",
         [("blacklist", -1)] = "Choose a customer and write the reason for the blacklist.",
         [("blacklist", -3)] = "A Zone Admin can only blacklist customers whose active address is in their zone.",
         [("blacklist", -4)] = "This customer is already blacklisted.",
@@ -106,6 +107,7 @@ internal static class Messages
         [("checkout", -10)] = "Your cart changed after you reviewed it. Check the new total and place the order again.",
         [("checkout", -11)] = "The order exceeds the payment limit. Reduce the quantity or split the order.",
         [("checkout", -9)] = "Your cart is empty. Add products before checking out.",
+        [("checkout", -13)] = "This review is no longer valid: a review lasts 10 minutes. Nothing was ordered. Review the order again.",
         [("checkout", -12)] = "Choose how you want to pay: Cash, Card or Wallet.",
 
         // Customer: orders

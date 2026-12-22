@@ -57,14 +57,14 @@ public static class Accounts
                 $"<p>{descriptions[role]}</p><div class='actions'>" + Link($"/login/{slug}{back}", "Log in", "button") +
                 (role == "Admin" ? "" : Link($"/register/{slug}", "Register", "text-link")) + "</div></article>";
         }));
-        return html.Page(context, "Local delivery marketplace", """
+        return html.Page(context, "Local delivery marketplace", $"""
             <section class='hero' aria-labelledby='hero-title'>
               <div class='hero-copy'>
                 <p class='eyebrow'>Local delivery · Cairo</p>
                 <h1 id='hero-title'>Your neighborhood,<br><em>delivered.</em></h1>
                 <p class='hero-description'>From hot koshary to pharmacy essentials, get what you need from stores around the corner.</p>
                 <div class='hero-actions'>
-                  <a class='button' href='/login/customer'>Start shopping <span aria-hidden='true'>↗</span></a>
+                  <a class='button' href='/login/customer{back}'>Start shopping <span aria-hidden='true'>↗</span></a>
                   <a class='hero-link' href='/register/customer'>Create an account</a>
                 </div>
               </div>
@@ -117,18 +117,22 @@ public static class Accounts
     {
         if (Role(role) is not { } selected || selected == "Admin") return Results.NotFound();
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
-        var fields = Input("First name", "first_name", 30) + Input("Middle name", "middle_name", 30, required: false) +
-            Input("Last name", "last_name", 30) + Input("Username", "username", 30, extra: "autocomplete='username'") +
+        // After an error, keep what was typed. The password is never sent back.
+        var typed = HttpMethods.IsPost(context.Request.Method) ? await context.Request.ReadFormAsync(context.RequestAborted) : FormCollection.Empty;
+        string Kept(string key) => $" value='{Encode(typed[key].ToString())}'";
+        var fields = Input("First name", "first_name", 30, extra: Kept("first_name")) + Input("Middle name", "middle_name", 30, required: false, extra: Kept("middle_name")) +
+            Input("Last name", "last_name", 30, extra: Kept("last_name")) + Input("Username", "username", 30, extra: "autocomplete='username'" + Kept("username")) +
             Input("Password (12–128 characters)", "password", AccountAccess.PasswordLimit, "password", extra: "minlength='12' autocomplete='new-password'") +
-            Input("Email", "email", 100, "email") + Input("Phone", "phone", 11, "tel", extra: "pattern='[0-9]{11}' inputmode='numeric'") +
-            Input("Date of birth", "dob", type: "date", required: false);
+            Input("Email", "email", 100, "email", extra: Kept("email")) + Input("Phone", "phone", 11, "tel", extra: "pattern='[0-9]{11}' inputmode='numeric'" + Kept("phone")) +
+            Input("Date of birth", "dob", type: "date", required: false, extra: Kept("dob"));
         if (selected == "Rider")
         {
             var zones = database.IsConfigured
                 ? await database.QueryAsync("SELECT zone_id, zone_name FROM dbo.h_ZoneList ORDER BY zone_name", context.RequestAborted)
                 : [];
-            fields += Input("Vehicle type", "vehicle_type", 30) + Input("Plate number", "plate_no", 15) +
-                Input("License number", "license_no", 20) + Select("Delivery zone", "zone_id", zones.Select(z => (z.Text("zone_id"), z.Text("zone_name"))));
+            fields += Input("Vehicle type", "vehicle_type", 30, extra: Kept("vehicle_type")) + Input("Plate number", "plate_no", 15, extra: Kept("plate_no")) +
+                Input("License number", "license_no", 20, extra: Kept("license_no")) +
+                Select("Delivery zone", "zone_id", zones.Select(z => (z.Text("zone_id"), z.Text("zone_name"))), typed["zone_id"].ToString());
             if (zones.Count == 0) error ??= "A delivery zone is required. Registration opens once an admin adds a zone.";
         }
         return html.Page(context, $"{selected} registration", "<section class='auth panel'>" +
@@ -142,7 +146,8 @@ public static class Accounts
         if (Role(role) is not { } selected || selected == "Admin") return Results.NotFound();
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect("/home");
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
-        string Field(string key) => form[key].ToString().Trim();
+        // Sign-in removes invisible characters from the username, so it must be saved without them.
+        string Field(string key) => key is "username" or "email" ? Clean(form[key].ToString()) : form[key].ToString().Trim();
         bool Size(string key, int max) => Field(key).Length > 0 && Field(key).Length <= max;
         var password = form["password"].ToString();
         var dob = Field("dob");

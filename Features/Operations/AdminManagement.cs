@@ -147,16 +147,17 @@ internal static class AdminManagement
     private static async Task<int> CreateAdmin(HttpContext c, Database db, IFormCollection f, int zone, AccountAccess access)
     {
         var phone = f.Field("phone");
-        var email = f.Field("email");
+        var email = Accounts.Clean(f.Field("email"));
+        var username = Accounts.Clean(f.Field("username"));
         var role = f.Field("role");
         var password = f["password"].ToString();
-        if (!f.Size("first", 30) || !f.Size("middle", 30, true) || !f.Size("last", 30) || !f.Size("username", 30) ||
-            !AccountAccess.ValidNewPassword(password) || !f.Size("email", 100) || !System.Net.Mail.MailAddress.TryCreate(email, out var address) || address.Address != email ||
+        if (!f.Size("first", 30) || !f.Size("middle", 30, true) || !f.Size("last", 30) || username.Length is < 1 or > 30 ||
+            !AccountAccess.ValidNewPassword(password) || email.Length is < 1 or > 100 || !System.Net.Mail.MailAddress.TryCreate(email, out var address) || address.Address != email ||
             phone.Length != 11 || !phone.All(char.IsAsciiDigit) || !IsoDate(f.Field("dob"), out var dob) || dob > Clock.Today ||
             role is not ("Super Admin" or "Zone Admin") || (role == "Zone Admin" ? zone <= 0 : f.Field("zone").Length > 0)) return -1;
         return await db.ExecuteAsync("dbo.Create_Admin", c.RequestAborted, Text("@first_name", f.Field("first"), 30),
-            Text("@middle_name", f.Field("middle"), 30), Text("@last_name", f.Field("last"), 30), Text("@username", f.Field("username"), 30),
-            Text("@password_hash", access.Hash(f.Field("username"), password), 256), Text("@email", email, 100), Text("@phone", phone, 11, true), Date("@dob", dob),
+            Text("@middle_name", f.Field("middle"), 30), Text("@last_name", f.Field("last"), 30), Text("@username", username, 30),
+            Text("@password_hash", access.Hash(username, password), 256), Text("@email", email, 100), Text("@phone", phone, 11, true), Date("@dob", dob),
             Text("@role", role, 20), Id("@zone_id", zone > 0 ? zone : null), Int("@super_admin_id", UserId(c)));
     }
 }

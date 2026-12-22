@@ -96,24 +96,34 @@ public static class Workspaces
         ["Zamalek"] = (205, 118), ["Heliopolis"] = (330, 70), ["New Cairo"] = (385, 205), ["Maadi"] = (230, 238),
     };
 
+    // Free places west of the Nile for zones added later. Once they are full, a zone is only in the list beside the map.
+    private static readonly (int X, int Y)[] Spare = [(45, 60), (45, 130), (45, 200), (45, 265), (115, 95), (115, 165), (115, 235)];
+
     private static string ZoneMap(List<Row> zones)
     {
         int spare = 0;
         var marks = string.Concat(zones.Select(z =>
         {
-            var (x, y) = Places.TryGetValue(z.Text("zone_name"), out var at) ? at : (60 + 70 * spare++, 275);
+            var name = z.Text("zone_name");
+            if (!Places.TryGetValue(name, out var at))
+            {
+                if (spare == Spare.Length) return "";
+                at = Spare[spare++];
+                if (name.Length > 12) name = name[..11] + "…";
+            }
+            var (x, y) = at;
             int open = z.Number("open_parts"), waiting = z.Number("waiting"), riders = z.Number("riders");
             var health = riders == 0 && open > 0 ? "alert" : waiting > riders ? "strain" : open == 0 ? "quiet" : "ok";
             var label = health switch { "alert" => "No riders online", "strain" => "Needs riders", "quiet" => "Quiet", _ => "Covered" };
             int r = Math.Min(34, 12 + open * 4);
-            return $"<g class='zone {health}' role='listitem' aria-label='{Encode(z.Text("zone_name"))}: {open} open, {waiting} waiting, {riders} riders, {label}'>" +
+            return $"<g class='zone {health}' role='listitem' aria-label='{Encode(z.Text("zone_name"))}: {open} open, {waiting} waiting, {riders} {(riders == 1 ? "rider" : "riders")}, {label}'>" +
                 $"<circle class='glow' cx='{x}' cy='{y}' r='{r + 10}'/><circle cx='{x}' cy='{y}' r='{r}'/>" +
-                $"<text x='{x}' y='{y + r + 18}' class='zone-name'>{Encode(z.Text("zone_name"))}</text>" +
+                $"<text x='{x}' y='{y + r + 18}' class='zone-name'>{Encode(name)}</text>" +
                 $"<text x='{x}' y='{y + 5}' class='zone-count'>{open}</text></g>";
         }));
         var legend = string.Concat(zones.Select(z =>
             $"<li><strong>{Encode(z.Text("zone_name"))}</strong> <span>{z.Number("open_parts")} open</span> · " +
-            $"<span>{z.Number("waiting")} waiting</span> · <span>{z.Number("riders")} riders</span></li>"));
+            $"<span>{z.Number("waiting")} waiting</span> · <span>{z.Number("riders")} {(z.Number("riders") == 1 ? "rider" : "riders")}</span></li>"));
         return "<section class='panel zone-map' aria-labelledby='zone-map-title'><h2 id='zone-map-title'>Zone health</h2>" +
             "<p class='muted'>Circle size shows open orders. Teal: riders cover the zone. Amber: orders are waiting for riders. Red: no rider online.</p>" +
             "<div class='map-wrap'><svg viewBox='0 0 460 310' role='list' aria-label='Zone health map'>" +

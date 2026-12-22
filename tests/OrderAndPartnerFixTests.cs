@@ -67,6 +67,46 @@ public class SqlCartAndRefundTests
     }
 
     [SqlFact]
+    public async Task AQuantityCanGoDownWhileStockIsShort()
+    {
+        var (_, cart) = await CustomerWithCart(5);
+        int stock = await One("SELECT stock FROM dbo.Product WHERE product_id = 1");
+        Task<int> Set(int q) => db.ExecuteAsync("dbo.Set_Cart_Quantity", Ct, Int("@cart_id", cart), Int("@product_id", 1), Int("@quantity", q));
+        try
+        {
+            await db.QueryAsync("UPDATE dbo.Product SET stock = 2 WHERE product_id = 1; SELECT 1 AS done", Ct);
+            Assert.Equal(-7, await Set(6));
+            Assert.Equal(-7, await Set(5));
+            Assert.Equal(0, await Set(4));
+            Assert.Equal(0, await Set(2));
+            Assert.Equal(-7, await Set(3));
+        }
+        finally
+        {
+            await db.QueryAsync("UPDATE dbo.Product SET stock = @s WHERE product_id = 1; SELECT 1 AS done", Ct, Int("@s", stock));
+        }
+    }
+
+    [SqlFact]
+    public async Task ReorderUsesAnEmptiedCartButNotAFullOne()
+    {
+        var (customer, cart) = await CustomerWithCart(2);
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Checkout_Cart", Ct, Int("@cart_id", cart), Flow.Id("@voucher_id", null),
+            Text("@payment_method", "Cash", 20), Flow.Id("@card_id", null)));
+        int order = await One("SELECT order_id FROM dbo.Orders WHERE cart_id=@c", Int("@c", cart));
+        int address = await One("SELECT address_id FROM dbo.Address WHERE customer_id=@id", Int("@id", customer));
+        Task<int> Reorder() => db.ExecuteAsync("dbo.Reorder", Ct, Int("@order_id", order), Int("@address_id", address));
+        Assert.Equal(0, await Reorder());
+        Assert.Equal(-2, await Reorder());
+        int again = await One("SELECT dbo.h_MyActiveCart(@id)", Int("@id", customer));
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Remove_From_Cart", Ct, Int("@cart_id", again), Int("@product_id", 1)));
+        Assert.Equal(0, await Reorder());
+        Assert.Equal(again, await One("SELECT dbo.h_MyActiveCart(@id)", Int("@id", customer)));
+        Assert.Equal(2, await One("SELECT quantity FROM dbo.CartItem WHERE cart_id=@c", Int("@c", again)));
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Cancel_Order", Ct, Int("@order_id", order)));
+    }
+
+    [SqlFact]
     public async Task BlacklistingRefundsOpenCardOrdersToTheWallet()
     {
         var (customer, cart) = await CustomerWithCart(2);

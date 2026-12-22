@@ -40,7 +40,11 @@ public static partial class Localizer
         (new(@"^(\d+) min$"), m => $"{m.Groups[1].Value} دقيقة"),
         (new(@"^Save up to (EGP [\d.,]+)$"), m => $"وفّر حتى {Or(m.Groups[1].Value)}"),
         (new(@"^(\d+) × (EGP [\d.,]+)$"), m => $"{m.Groups[1].Value} × {Or(m.Groups[2].Value)}"),
-        (new(@"^(\d+)% off$"), m => $"خصم {m.Groups[1].Value}%"),
+        (new(@"^Hours (\d\d:\d\d) to (\d\d:\d\d)$"), m => $"من {m.Groups[1].Value} إلى {m.Groups[2].Value}"),
+        (new(@"^Cancel order (\d+)\? This cannot be undone\. (EGP [\d.,]+) will be refunded(\. It .+)$"),
+            m => $"إلغاء الطلب {m.Groups[1].Value}؟ لا يمكن التراجع عن ذلك. المبلغ المسترد {Or(m.Groups[2].Value)}{Or(m.Groups[3].Value)}"),
+        (new(@"^Only (\d+) left$"), m => $"متبقي {m.Groups[1].Value} فقط"),
+        (new(@"^([\d.]+)% off$"), m => $"خصم {m.Groups[1].Value}%"),
         (new(@"^(EGP [\d.,]+) off$"), m => $"خصم {Or(m.Groups[1].Value)}"),
         (new(@"^([A-Z][a-z]{2}) (\d{1,2}), (\d\d:\d\d)$"), m => $"{m.Groups[2].Value} {MonthOf(m.Groups[1].Value)}، {m.Groups[3].Value}"),
         (new(@"^Use by (.+)$"), m => $"صالحة حتى {Date(m.Groups[1].Value)}"),
@@ -49,7 +53,7 @@ public static partial class Localizer
         (new(@"^(\d+) open$"), m => $"{m.Groups[1].Value} مفتوح"),
         (new(@"^(\d+) waiting$"), m => $"{m.Groups[1].Value} في الانتظار"),
         (new(@"^(\d+) riders?$"), m => $"{m.Groups[1].Value} مندوب"),
-        (new(@"^(.+): (\d+) open, (\d+) waiting, (\d+) riders, (.+)$"),
+        (new(@"^(.+): (\d+) open, (\d+) waiting, (\d+) riders?, (.+)$"),
             m => $"{Or(m.Groups[1].Value)}: {m.Groups[2].Value} مفتوح، {m.Groups[3].Value} في الانتظار، {m.Groups[4].Value} مندوب، {Or(m.Groups[5].Value)}"),
         (new(@"^(\d+) stores?$"), m => $"{m.Groups[1].Value} متجر"),
         (new(@"^(\d+) orders?$"), m => $"{m.Groups[1].Value} طلب"),
@@ -89,13 +93,13 @@ public static partial class Localizer
             m => $"{m.Groups[1].Value}='{Swap(m.Groups[2].Value)}'");
 
     // English data (names, addresses) inside an Arabic page is wrapped in <bdi> so "18 Road 9" keeps its order.
-    // Text that cannot hold markup (titles, options, scripts, styles, text areas) is left alone.
+    // Text that cannot hold markup (titles, options, scripts, styles, text areas, drawing labels) is left alone.
     private static bool Isolatable(string html, int index)
     {
         int open = html.LastIndexOf('<', index);
         if (open < 0) return false;
         var tag = html.AsSpan(open + 1, Math.Min(10, index - open));
-        foreach (var name in (string[])["title", "option", "textarea", "script", "style"])
+        foreach (var name in (string[])["title", "option", "text", "script", "style"])
             if (tag.StartsWith(name, StringComparison.OrdinalIgnoreCase)) return false;
         return true;
     }
@@ -137,7 +141,7 @@ public static partial class Localizer
 
     [GeneratedRegex(@">([^<>]+)<")]
     private static partial Regex TextNode();
-    [GeneratedRegex(@"\b(aria-label|placeholder|title|data-confirm|alt)='([^']*)'")]
+    [GeneratedRegex(@"\b(aria-label|placeholder|title|data-confirm|data-live-text|data-live-button|alt)='([^']*)'")]
     private static partial Regex Attribute();
     [GeneratedRegex(@"^EGP ([\d,]+\.\d\d)$")]
     private static partial Regex Money();

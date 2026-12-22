@@ -16,6 +16,12 @@ public static class Platform
         app.MapGet("/lang/{code}", (HttpContext c, string code, string? back) => Remember(c, Localizer.Cookie, code is "ar" ? "ar" : "en", back));
         app.MapGet("/theme/{mode}", (HttpContext c, string mode, string? back) => Remember(c, "dawra.theme", mode is "dark" ? "dark" : "light", back));
         app.MapGet("/live", Live).RequireAuthorization();
+        // These addresses only receive forms. Opening one (a language switch after a review, a sign-in that
+        // returns to it, the address bar) goes to the page the form is on.
+        foreach (var (form, page) in new[] { ("/shop/checkout/review", "/shop/cart"), ("/shop/checkout/place", "/shop/cart"),
+            ("/customer/address", "/shop/addresses"), ("/partner/accept", "/partner"), ("/rider/delivery", "/rider"),
+            ("/rider/availability", "/rider"), ("/admin/approval", "/admin"), ("/logout", "/") })
+            app.MapGet(form, () => Results.Redirect(page));
         app.MapGet("/account/password", PasswordPage).RequireAuthorization();
         app.MapPost("/account/password", ChangePassword).RequireAuthorization().RequireRateLimiting("account");
 
@@ -69,6 +75,8 @@ public static class Platform
             }
         }
         catch (OperationCanceledException) { }
+        // End the stream quietly: the browser connects again by itself, but gives up after an error page.
+        catch (Microsoft.Data.SqlClient.SqlException) { }
     }
 
     private static async Task<IResult> Timeline(int id, HttpContext c, Database db)

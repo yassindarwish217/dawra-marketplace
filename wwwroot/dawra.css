@@ -110,6 +110,7 @@ tbody tr:nth-child(even), :is([data-role=Partner], [data-role=Admin], [data-role
   background: radial-gradient(circle, #ffd27a 0%, rgba(244,166,42,.6) 40%, transparent 70%); pointer-events: none; }
 .hero h1, .hero .eyebrow, .hero h1 em { color: #fff; }
 .hero h1 em { color: var(--lantern); font-style: normal; }
+@media (min-width: 820px) { .hero h1 { font-size: clamp(2.5rem, 4.7vw, 4.4rem); } }
 .hero-description { color: #e6e9f2; }
 .hero .button { background: var(--lantern); color: var(--night); }
 .hero-link { color: #fff; }
@@ -295,3 +296,9 @@ th, td { text-align: start; }
 ::placeholder { color: var(--muted); opacity: 1; }
 [data-theme='dark'] .tracker li.done::before { color: var(--night); }
 [data-theme='dark'] .delivery-location { border-color: #24524f; }
+/* Very long names wrap instead of widening a phone screen */
+.kitchen-ticket li, .route li, .text-link, .dish > div, .saved > div { overflow-wrap: anywhere; min-width: 0; }
+
+/* Quiet remove buttons stay readable in the dark theme */
+[data-theme='dark'] .saved button, [data-theme='dark'] .product form + form button { background: transparent; color: var(--nile); }
+[data-theme='dark'] .saved .qty button { background: var(--accent); color: var(--ink); }

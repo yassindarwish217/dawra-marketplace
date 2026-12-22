@@ -79,7 +79,7 @@ internal static class CustomerOrders
                 (Number(order, "discount_amount") > 0 ? $"<div class='sum saving'>Voucher <span>−{EGP(Number(order, "discount_amount"))}</span></div>" : "") +
                 $"<div class='sum'>Total · {Encode(order.Text("payment_method"))} <strong>{EGP(Number(order, "total_amount"))}</strong></div>" +
                 (Number(order, "refunded_amount") > 0 ? $"<div class='sum saving'>Refunded <span>{EGP(Number(order, "refunded_amount"))}</span></div>" : "") +
-                (order.Text("status") == "Cancelled" && Number(order, "discount_amount") > 0 ? "<p class='muted'>The voucher you used is back in your account.</p>" : ""));
+                (order.Text("status") == "Cancelled" && Number(order, "discount_amount") > 0 ? "<p class='muted'>The voucher you used is back in your account, unless it has expired since.</p>" : ""));
         foreach (var part in parts)
         {
             string status = part.Text("status");

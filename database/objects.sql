@@ -460,7 +460,8 @@ begin
     exec h_CreateUser @first_name, @middle_name, @last_name, @username, @password_hash, @email,
                       @phone, @dob, @user_id output;
     insert into Rider (rider_id, vehicle_type, plate_no, license_no, is_available, zone_id)
-    values (@user_id, @vehicle_type, @plate_no, @license_no, 1, @zone_id);
+    -- New riders start offline, so no order reaches them before they go online.
+    values (@user_id, @vehicle_type, @plate_no, @license_no, 0, @zone_id);
     return 0;
 end;
 GO
@@ -620,7 +621,7 @@ begin
     if not exists (select 1 from Admin where admin_id = @admin_id) return -3;
     if not exists (select 1 from Customer where customer_id = @customer_id) return -1;
     if dbo.h_AdminCanManageCustomer(@admin_id, @customer_id) = 0 return -3;
-    if exists (select 1 from Users where user_id = @customer_id and account_status = 'Blacklisted') return -3;
+    if exists (select 1 from Users where user_id = @customer_id and account_status = 'Blacklisted') return -4;
 
     if isnull(@promo_code, '') = '' or @is_percentage is null or @amount is null
        or @amount <= 0 or @expiry_date is null or @expiry_date < cast(getdate() as date)
@@ -1150,7 +1151,9 @@ BEGIN
     select @available = p.is_available, @bstatus = b.status
     from Product p join Business b on b.business_id = p.business_id where p.product_id = @product_id;
     IF @available = 0 or @bstatus <> 'Active' RETURN -4;
-    IF @quantity > (SELECT stock FROM Product WHERE product_id = @product_id) RETURN -7;
+    -- Going down is always allowed, even while the stock is still lower than the new quantity.
+    IF @quantity > (SELECT stock FROM Product WHERE product_id = @product_id)
+       AND @quantity >= (SELECT quantity FROM CartItem WHERE cart_id = @cart_id AND product_id = @product_id) RETURN -7;
     update CartItem set quantity = @quantity where cart_id = @cart_id and product_id = @product_id;
     RETURN 0;
 END;
@@ -1399,7 +1402,9 @@ BEGIN
     SELECT @addr_owner = customer_id, @addr_zone = zone_id FROM Address WHERE address_id = @address_id;
     IF @addr_owner IS NULL OR @addr_owner <> @customer_id RETURN -3;
     IF @addr_zone <> @order_zone RETURN -5;
-    IF EXISTS (SELECT 1 FROM Cart WHERE address_id = @address_id AND status = 'Active') RETURN -2;
+    -- An emptied cart stays active, so reuse it; only a cart with items blocks the reorder.
+    SELECT @new_cart = cart_id FROM Cart WHERE address_id = @address_id AND status = 'Active';
+    IF EXISTS (SELECT 1 FROM CartItem WHERE cart_id = @new_cart) RETURN -2;
 
     SELECT @copyable = COUNT(*)
     FROM CartItem ci
@@ -1409,9 +1414,12 @@ BEGIN
     IF @copyable = 0 RETURN -9;
 
     EXEC h_SetActiveAddress @customer_id, @address_id;
-    INSERT INTO Cart (status, created_at, customer_id, address_id)
-    VALUES ('Active', GETDATE(), @customer_id, @address_id);
-    SELECT @new_cart = cart_id FROM Cart WHERE address_id = @address_id AND status = 'Active';
+    IF @new_cart IS NULL
+    BEGIN
+        INSERT INTO Cart (status, created_at, customer_id, address_id)
+        VALUES ('Active', GETDATE(), @customer_id, @address_id);
+        SELECT @new_cart = cart_id FROM Cart WHERE address_id = @address_id AND status = 'Active';
+    END;
 
     INSERT INTO CartItem (cart_id, product_id, quantity, notes, unit_price)
     SELECT @new_cart, ci.product_id, ci.quantity, ci.notes, NULL
@@ -2029,7 +2037,8 @@ RETURN
            ci.notes,
            p.price - p.discount_amount as unit_price,
            ci.quantity * (p.price - p.discount_amount) as line_total,
-           p.is_available
+           p.stock,
+           CASE WHEN p.is_available = 1 and b.status = 'Active' THEN 1 ELSE 0 END as is_available
     from CartItem ci
     inner join Product p on p.product_id = ci.product_id
     inner join Business b on b.business_id = p.business_id

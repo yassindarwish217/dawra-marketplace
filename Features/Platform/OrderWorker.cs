@@ -21,9 +21,10 @@ public sealed class OrderWorker(Database db, IConfiguration settings, ILogger<Or
                 if (cancelAfter > 0)
                     await db.ExecuteAsync("dbo.Auto_Cancel_Stale", stoppingToken, Database.Int("@minutes", cancelAfter));
             }
-            catch (SqlException error)
+            // Any failure only skips this round. An exception that escaped here would stop the whole website.
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogWarning("Order worker skipped a round: SQL error {Number}", error.Number);
+                logger.LogWarning("Order worker skipped a round: {Error} {Number}", error.GetType().Name, (error as SqlException)?.Number);
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }

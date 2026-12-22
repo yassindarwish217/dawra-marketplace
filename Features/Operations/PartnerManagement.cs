@@ -121,6 +121,10 @@ internal static class PartnerManagement
                 Int("@partner", UserId(c)), Int("@product", id))).SingleOrDefault();
             if (product is null) return Done(Path, -3, "saved", "product");
         }
+        // An empty box means no units yet; anything else must be a whole number.
+        var firstStock = f.Field("units");
+        if (f.Field("action") == "product" && productId is null && firstStock.Length > 0 && !(int.TryParse(firstStock, out int typed) && typed >= 0))
+            return Done(Path, -1, "saved", "inventory");
         int code;
         switch (f.Field("action"))
         {

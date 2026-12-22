@@ -3,14 +3,30 @@ namespace Marketplace;
 public static class Assets
 {
     public const string Script = """
+        // The result message belongs to one action: a refresh or a live reload must not show it again.
+        (() => {
+          const url = new URL(location.href);
+          if (!url.searchParams.has('result')) return;
+          url.searchParams.delete('result');
+          url.searchParams.delete('about');
+          history.replaceState(null, '', url);
+        })();
         // Live updates: pages that show orders reload when one of those orders changes,
         // unless the person is typing; then a banner offers the refresh instead.
         (() => {
           const source = document.body.dataset.live;
           if (!source || !window.EventSource) return;
           let seen = null;
-          const events = new EventSource(source);
-          events.onmessage = (message) => {
+          const connect = () => {
+            const events = new EventSource(source);
+            events.onmessage = changed;
+            // The browser stops trying when the server answers with an error or is restarting, so start again.
+            events.onerror = () => {
+              if (events.readyState !== EventSource.CLOSED) return;
+              setTimeout(connect, 5000);
+            };
+          };
+          const changed = (message) => {
             if (seen === null) { seen = message.data; return; }
             if (message.data === seen) return;
             seen = message.data;
@@ -20,14 +36,17 @@ public static class Assets
             const banner = document.createElement('div');
             banner.className = 'live-banner';
             banner.setAttribute('role', 'status');
-            banner.innerHTML = '<span>Orders changed.</span>';
+            const text = document.createElement('span');
+            text.textContent = document.body.dataset.liveText;
+            banner.append(text);
             const button = document.createElement('button');
             button.type = 'button';
-            button.textContent = 'Refresh';
+            button.textContent = document.body.dataset.liveButton;
             button.addEventListener('click', () => location.reload());
             banner.append(button);
             document.body.append(banner);
           };
+          connect();
         })();
         document.addEventListener('submit', (event) => {
           const message = event.target.dataset.confirm;

@@ -110,7 +110,7 @@ form[aria-busy] button { opacity: .65; cursor: progress; }
 @media (max-width: 650px) {
   [data-role=Customer] .header-inner { position: relative; padding-bottom: 5px; }
   [data-role=Customer] .header-inner nav { flex: 1 0 100%; justify-content: space-between; gap: 0; }
-  [data-role=Customer] .header-inner nav form { position: absolute; top: 7px; right: 0; }
+  [data-role=Customer] .header-inner nav form { position: absolute; top: 7px; inset-inline-end: 0; }
   [data-role=Customer] .header-inner nav a { padding-inline: 5px; font-size: clamp(.68rem, 3.35vw, .84rem); }
   [data-role=Customer] .header-inner nav button { min-height: 36px; padding: 6px 14px; }
   .saved:not(.line) { display: grid; grid-template-columns: 64px 1fr; gap: 0 14px; }

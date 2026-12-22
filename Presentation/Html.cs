@@ -51,7 +51,7 @@ public sealed class Html(IAntiforgery antiforgery)
           <link rel='stylesheet' href='/dawra.css'>
           <script src='/assets/app.js' defer></script>
         </head>
-        <body data-page='{{Encode(context.Request.Path.Value)}}' data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'{{(IsLive(context, status) ? " data-live='/live'" : "")}}>
+        <body data-page='{{Encode(context.Request.Path.Value)}}' data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'{{(IsLive(context, status) ? " data-live='/live' data-live-text='Orders changed.' data-live-button='Refresh'" : "")}}>
           <a class='skip' href='#content'>Skip to content</a>
           <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='{{(arabic ? "دورة، الصفحة الرئيسية" : "Dawra home")}}'><span class='brand-mark' aria-hidden='true'>{{(arabic ? "د" : "d")}}</span>{{(arabic ? "دورة" : "dawra")}}</a>
           <nav aria-label='Main navigation'>{{navigation}}</nav>{{switches}}</div></header>

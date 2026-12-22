@@ -145,13 +145,19 @@ public static partial class Shop
     private static async Task<int> ActiveCart(HttpContext ctx, Database db) =>
         (await db.QueryAsync("SELECT dbo.h_MyActiveCart(@id) AS cart_id", ctx.RequestAborted, Int("@id", UserId(ctx)))).Single().Number("cart_id");
 
-    private static string CartLine(Row row, string action = "") => $"""
+    // Says which item blocks the checkout, and why.
+    private static string Problem(Row row) =>
+        !row.Flag("is_available") ? "<p class='status'>Not available now. Remove it to check out.</p>" :
+        row.Number("stock") == 0 ? "<p class='status'>Sold out. Remove it to check out.</p>" :
+        row.Number("stock") < row.Number("quantity") ? $"<p class='status'>Only {row.Number("stock")} left</p>" : "";
+
+    private static string CartLine(Row row, string action = "", string problem = "") => $"""
         <article class='saved line'>
             {ProductImage(row.Text("product_name"))}
             <div><small>{Encode(row.Text("business_name"))}</small>
             <h3>{Encode(row.Text("product_name"))}</h3>
             {row.Number("quantity")} × {EGP(Number(row, "unit_price"))}
-            <div class='muted'>{Encode(row.Text("notes"))}</div></div>
+            <div class='muted'>{Encode(row.Text("notes"))}</div>{problem}</div>
             <div><strong>{EGP(Number(row, "line_total"))}</strong>{action}</div>
         </article>
         """;
@@ -174,7 +180,6 @@ public static partial class Shop
         var ct = ctx.RequestAborted;
         var content = Heading("Customer", "My cart", "Review your items and choose how to pay.") +
             Message(ctx, ("created", "Cart created."), ("added", "Product added to your cart."), ("removed", "Product removed."), ("updated", "Quantity updated."),
-                ("changed", "The cart changed. Review the new total before placing the order."),
             ("reordered", "The available items of that order were copied into a new cart for the address you chose, and it is now your active address. Review them before checking out."));
         if (Profile(ctx).Number("active_address_id") == 0)
             return html.Page(ctx, "My cart", content + Notice("Choose an active address first.") + Link("/shop/addresses", "Manage addresses"));
@@ -183,7 +188,7 @@ public static partial class Shop
         if (items.Count == 0) return html.Page(ctx, "My cart", content + Panel("Your cart is empty", Link("/shop", "Find products", "button")));
         content += "<div class='checkout'><div>" + string.Concat(items.Select(row =>
             CartLine(row, QuantityControls(ctx, html, row) +
-                html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item"))));
+                html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item"), Problem(row))));
         content += $"<div class='sum'>Subtotal <strong>{EGP(items.Sum(row => Number(row, "line_total")))}</strong></div>" +
             Link("/shop", "Continue shopping", "text-link") + "</div><div>";
         var cards = await MyCards(ctx, db);
@@ -325,15 +330,17 @@ public static partial class Shop
         }
         catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or JsonException)
         {
-            return Done("/shop/cart", 0, "changed");
+            return Done("/shop/cart", -13, "placed", "checkout");
         }
-        if (quote is null || quote.Customer != UserId(ctx)) return Done("/shop/cart", 0, "changed");
+        if (quote is null || quote.Customer != UserId(ctx)) return Done("/shop/cart", -13, "placed", "checkout");
         var code = await db.ExecuteAsync("dbo.Checkout_Cart", ctx.RequestAborted, Int("@cart_id", quote.Cart), Id("@voucher_id", quote.Voucher),
             Text("@payment_method", quote.Method, 20), Id("@card_id", quote.Card),
             Money("@expected_total", quote.Total), Int("@expected_customer", quote.Customer), Int("@expected_zone", quote.Zone),
             Text("@expected_address", quote.Address, 150),
             new Microsoft.Data.SqlClient.SqlParameter("@expected_items", System.Data.SqlDbType.NVarChar, -1) { Value = quote.Items });
-        if (code == -10) return Done("/shop/cart", 0, "changed");
+        // The same form sent twice: the first one already placed this order.
+        if (code == -4 && (await db.QueryAsync("SELECT 1 AS placed FROM dbo.Orders WHERE cart_id = @cart", ctx.RequestAborted, Int("@cart", quote.Cart))).Count > 0)
+            code = 0;
         return code == 0 ? Done("/shop/orders", 0, "placed") : Done("/shop/cart", code, "placed", "checkout");
     }
 

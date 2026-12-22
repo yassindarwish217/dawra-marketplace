@@ -34,8 +34,6 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;
-    options.OnRejected = async (context, ct) =>
-        await context.HttpContext.Response.WriteAsync("Too many attempts. Wait a minute and try again.", ct);
     options.AddPolicy("account", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
         { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));
@@ -66,6 +64,11 @@ app.Use(async (context, next) =>
         await html.Page(context, "Form expired", Html.Heading("Try again", "This form has expired", "Go back to your workspace and reopen the form.") +
             Html.Link("/", "Back to start"), 400).ExecuteAsync(context);
     }
+    catch (BadHttpRequestException ex) when (!context.Response.HasStarted)
+    {
+        await html.Page(context, "Try again", Html.Heading("Try again", "We couldn’t read that request", "Go back to your workspace and open the page again.") +
+            Html.Link("/", "Back to start"), ex.StatusCode).ExecuteAsync(context);
+    }
     catch (SqlException ex) when (!context.Response.HasStarted && ex.Number is 2601 or 2627 or 1205)
     {
         app.Logger.LogWarning("Conflicting write on {Path} ({Number}) request {TraceId}",
@@ -92,11 +95,18 @@ app.Use(async (context, next) =>
 app.UseStatusCodePages(async status =>
 {
     var context = status.HttpContext;
-    if (context.Response.StatusCode != 404) return;
+    int code = context.Response.StatusCode;
+    var (title, heading, text) = code switch
+    {
+        404 => ("Not found", "We couldn’t find that page",
+            "It may belong to another account or no longer exist. Use the menu to go back to your workspace."),
+        429 => ("Too many attempts", "Please wait a minute", "You tried this many times in a short while. Wait a minute, then try again."),
+        >= 500 => ("Something went wrong", "Please try again", "Go back to your workspace and open the page again."),
+        _ => ("Try again", "We couldn’t read that request", "Go back to your workspace and open the page again.")
+    };
     var html = context.RequestServices.GetRequiredService<Html>();
-    await html.Page(context, "Not found", Html.Heading("Not found", "We couldn’t find that page",
-        "It may belong to another account or no longer exist. Use the menu to go back to your workspace.") +
-        Html.Link(context.User.Identity?.IsAuthenticated == true ? "/home" : "/", "Back to my workspace"), 404).ExecuteAsync(context);
+    await html.Page(context, title, Html.Heading(title, heading, text) +
+        Html.Link(context.User.Identity?.IsAuthenticated == true ? "/home" : "/", "Back to my workspace"), code).ExecuteAsync(context);
 });
 app.UseStaticFiles();
 // Public CSS and JavaScript require no session lookup.

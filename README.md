@@ -106,7 +106,7 @@ flowchart LR
 | [Operations](Features/Operations) | Workspaces, business management, admin controls and reports |
 | [Platform](Features/Platform) | Background dispatch and auto-cancel, live page updates, `/health`, password change, the read-only `/api/v1` and language and theme switches |
 | [Presentation](Presentation) and [wwwroot](wwwroot) | Shared page components, messages, the Arabic translator ([Localizer.cs](Presentation/Localizer.cs) with [ar.tsv](Localization/ar.tsv)), the [dusk design layer](wwwroot/dawra.css) and self-hosted fonts |
-| [Database.cs](Infrastructure/Database.cs) | Connection lifetime, typed parameters, serializable transactions with deadlock retry, and the admin audit log |
+| [Database.cs](Infrastructure/Database.cs) | Connection lifetime, typed parameters, serializable transactions, deadlock retry for reads and writes, and the admin audit log, which leaves out passwords and contact details |
 | [DatabaseSetup.cs](Infrastructure/DatabaseSetup.cs) | Creates, seeds and upgrades the database at startup: baseline, numbered [migrations](database/migrations), then [objects.sql](database/objects.sql) |
 
 ## Database design
@@ -132,7 +132,7 @@ erDiagram
 
 - **Checkout integrity.** The server protects a quote for ten minutes. SQL rechecks the customer, address, items and total inside the checkout transaction. A unique cart reference prevents a second order from the same cart.
 - **Inventory.** Checkout deducts stock. A cancellation trigger restores units for the affected store. Partner stock edits check the previously displayed quantity and leave room for returns from pending orders. Suspending a store pauses its products. After reinstatement, the partner must reactivate the items they want to list.
-- **Delivery.** Each order has at most one suborder per store. Each suborder has at most one delivery and one customer review.
+- **Delivery.** Each order has at most one suborder per store. Each suborder has at most one delivery and one customer review. New riders start offline, and a rider holds at most three live deliveries.
 
 ## Tests
 
@@ -148,7 +148,7 @@ ConnectionStrings__Marketplace="$DawraTestConnection" Database__SeedDemoData=tru
 dotnet test tests/Dawra.Tests.csproj -c Release
 ```
 
-[GitHub Actions](.github/workflows/build.yml) runs the same steps on Linux against SQL Server 2022 and builds the Docker image.
+[GitHub Actions](.github/workflows/build.yml) runs the same steps on Linux against SQL Server 2022 and builds the Docker image. [docs/BUG_CHECK.md](docs/BUG_CHECK.md) lists the bugs found in the last full check, how each was fixed, and what is still open.
 
 ## Demo boundaries
 

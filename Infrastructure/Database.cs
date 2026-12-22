@@ -22,34 +22,48 @@ public sealed class Database(IConfiguration settings)
         }
     }
 
-    public async Task<List<Row>> QueryAsync(string query, CancellationToken ct, params SqlParameter[] parameters)
+    // Reads can also lose a deadlock against a checkout or a dispatch round, so they are retried the same way.
+    public Task<List<Row>> QueryAsync(string query, CancellationToken ct, params SqlParameter[] parameters) =>
+        RetryAsync(() => QueryOnceAsync(query, ct, parameters), ct);
+
+    private async Task<List<Row>> QueryOnceAsync(string query, CancellationToken ct, SqlParameter[] parameters)
     {
         await using var connection = await OpenAsync(ct);
         await using var command = new SqlCommand(query, connection);
         command.Parameters.AddRange(parameters);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        var rows = new List<Row>();
-        while (await reader.ReadAsync(ct))
+        try
         {
-            var row = new Row();
-            for (int i = 0; i < reader.FieldCount; i++)
-                row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
-            rows.Add(row);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            var rows = new List<Row>();
+            while (await reader.ReadAsync(ct))
+            {
+                var row = new Row();
+                for (int i = 0; i < reader.FieldCount; i++)
+                    row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                rows.Add(row);
+            }
+            return rows;
         }
-        return rows;
+        finally
+        {
+            command.Parameters.Clear();
+        }
     }
 
     // SQL Server error 1205: this transaction was chosen as a deadlock victim and rolled back. It is safe to run again.
     private const int Deadlock = 1205;
     private const int Attempts = 3;
 
-    public async Task<int> ExecuteAsync(string procedure, CancellationToken ct, params SqlParameter[] parameters)
+    public Task<int> ExecuteAsync(string procedure, CancellationToken ct, params SqlParameter[] parameters) =>
+        RetryAsync(() => ExecuteOnceAsync(procedure, ct, parameters), ct);
+
+    private static async Task<T> RetryAsync<T>(Func<Task<T>> work, CancellationToken ct)
     {
         for (int attempt = 1; ; attempt++)
         {
             try
             {
-                return await ExecuteOnceAsync(procedure, ct, parameters);
+                return await work();
             }
             catch (SqlException error) when (error.Number == Deadlock && attempt < Attempts)
             {
@@ -86,11 +100,14 @@ public sealed class Database(IConfiguration settings)
         }
     }
 
+    // Personal and secret values stay out of the log, which every admin can read.
+    private static readonly HashSet<string> Unlogged = ["@super_admin_id", "@return_value", "@password_hash", "@email", "@phone", "@dob"];
+
     // Every successful admin action is written to dbo.AdminAudit in the same transaction.
     private static async Task AuditAsync(SqlConnection connection, SqlTransaction transaction, int admin, string procedure,
         SqlParameter[] parameters, CancellationToken ct)
     {
-        var details = string.Join(", ", parameters.Where(p => p.ParameterName is not ("@super_admin_id" or "@return_value"))
+        var details = string.Join(", ", parameters.Where(p => !Unlogged.Contains(p.ParameterName))
             .Select(p => $"{p.ParameterName.TrimStart('@')}={(p.Value is DBNull ? "" : Convert.ToString(p.Value, System.Globalization.CultureInfo.InvariantCulture))}"));
         await using var audit = new SqlCommand("INSERT INTO dbo.AdminAudit (admin_id, action, details) VALUES (@a, @p, @d)", connection, transaction);
         audit.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = admin });

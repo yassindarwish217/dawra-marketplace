@@ -116,10 +116,12 @@ internal static class Reports
         var topRiders = await db.QueryAsync("SELECT * FROM dbo.TopRiders(@from, @to) ORDER BY rider_rank", ct, Date("@from", period.From), Date("@to", period.To));
         var riders = await db.QueryAsync("SELECT * FROM dbo.RiderPerformanceSummary ORDER BY completed_deliveries, avg_rating, rider_name", ct);
         var products = await db.QueryAsync("SELECT * FROM dbo.TopSellingProducts ORDER BY units_sold DESC, product_id", ct);
+        // A Super Admin follows every admin; a Zone Admin sees only their own actions.
         var audit = await db.QueryAsync("""
             SELECT TOP 25 a.happened_at, u.username AS admin, a.action, a.details FROM dbo.AdminAudit a
-            JOIN dbo.Users u ON u.user_id = a.admin_id ORDER BY a.audit_id DESC
-            """, ct);
+            JOIN dbo.Users u ON u.user_id = a.admin_id
+            WHERE dbo.h_IsSuperAdmin(@id) = 1 OR a.admin_id = @id ORDER BY a.audit_id DESC
+            """, ct, Int("@id", UserId(c)));
         var ratings = await db.QueryAsync("SELECT * FROM dbo.BusinessRatingsSummary ORDER BY CASE WHEN avg_rating IS NULL THEN 1 ELSE 0 END, avg_rating DESC, business_name", ct);
         return html.Page(c, "Platform reports", Heading("Admin", "Platform reports", "Compare zones, revenue, rider performance and the marketplace catalog.") + period.Filter(true) +
             Chart("Orders by zone", zones, "zone_name", "number_of_orders", false) +

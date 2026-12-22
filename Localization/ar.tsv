@@ -391,7 +391,6 @@ Suspended businesses	المتاجر الموقوفة
 That address already has an active cart. Check out or empty that cart first, or choose another address.	هذا العنوان له سلة نشطة بالفعل. أكمل الطلب أو أفرغ السلة أولًا، أو اختر عنوانًا آخر.
 That phone number is not saved for your business.	رقم الهاتف هذا غير محفوظ لمتجرك.
 The action couldn’t be completed. Refresh the page and try again.	تعذّر تنفيذ الإجراء. حدّث الصفحة وحاول مرة أخرى.
-The cart changed. Review the new total before placing the order.	السلة اتغيرت. راجع الإجمالي الجديد قبل تأكيد الطلب.
 The database connection has not been configured.	لم يتم ضبط الاتصال بقاعدة البيانات.
 The new passwords must match and be 12 to 128 characters long.	لازم كلمتا المرور الجديدتان تتطابقان وطولهما من 12 إلى 128 حرفًا.
 The order exceeds the payment limit. Reduce the quantity or split the order.	الطلب أكبر من حد الدفع. قلّل الكمية أو قسّم الطلب.
@@ -664,7 +663,7 @@ No vouchers yet	لا توجد قسائم بعد
 Your wallet balance does not cover this total. Go back and pay Cash or by card.	رصيد محفظتك لا يكفي لهذا الإجمالي. ارجع وادفع كاش أو بالبطاقة.
 Products	المنتجات
 Refunded	المبلغ المسترد
-The voucher you used is back in your account.	تمت إعادة القسيمة التي استخدمتها إلى حسابك.
+The voucher you used is back in your account, unless it has expired since.	رجعت القسيمة التي استخدمتها إلى حسابك، إلا إذا انتهت صلاحيتها.
 Added to your cart.	تمت الإضافة إلى سلتك.
 Products with units in stock appear in your store straight away.	المنتجات المتوفر منها وحدات تظهر في متجرك فورًا.
 Rider rating	تقييم المندوب
@@ -673,3 +672,46 @@ No reviews yet.	لا توجد تقييمات بعد.
 running late, it should arrive any minute	متأخر قليلًا، سيصل في أي لحظة
 Back to cart	العودة إلى السلة
 Choose how you want to pay: Cash, Card or Wallet.	اختر طريقة الدفع: كاش أو بطاقة أو المحفظة.
+A Zone Admin can only issue vouchers to customers whose active address is in their zone.	يمكن لمسؤول المنطقة إصدار القسائم للعملاء الذين يقع عنوانهم النشط في منطقته فقط.
+Not available now. Remove it to check out.	غير متاح الآن. احذفه لإتمام الطلب.
+Sold out. Remove it to check out.	نفدت الكمية. احذفه لإتمام الطلب.
+This review is no longer valid: a review lasts 10 minutes. Nothing was ordered. Review the order again.	انتهت صلاحية هذه المراجعة، فهي صالحة لمدة 10 دقائق. لم يتم تنفيذ أي طلب. راجع الطلب مرة أخرى.
+We couldn’t find that page	لم نجد هذه الصفحة
+It may belong to another account or no longer exist. Use the menu to go back to your workspace.	قد تكون تابعة لحساب آخر أو لم تعد موجودة. استخدم القائمة للعودة إلى صفحتك.
+Back to my workspace	العودة إلى صفحتي
+Too many attempts	محاولات كثيرة
+Please wait a minute	انتظر دقيقة من فضلك
+You tried this many times in a short while. Wait a minute, then try again.	حاولت مرات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.
+We couldn’t read that request	لم نتمكن من قراءة هذا الطلب
+Go back to your workspace and open the page again.	ارجع إلى صفحتك وافتحها مرة أخرى.
+Account access	صلاحية الحساب
+This page belongs to another role	هذه الصفحة تخص دورًا آخر
+Return to your own workspace to continue.	ارجع إلى صفحتك للمتابعة.
+This form has expired	انتهت صلاحية هذا النموذج
+Go back to your workspace and reopen the form.	ارجع إلى صفحتك وافتح النموذج من جديد.
+Conflict	تعارض
+This record changed	تغيّر هذا السجل
+Refresh the page and check the latest values before trying again.	حدّث الصفحة وراجع آخر القيم قبل المحاولة مرة أخرى.
+Database unavailable	قاعدة البيانات غير متاحة
+We couldn’t complete that action	لم نتمكن من إتمام هذا الإجراء
+Check that SQL Server is running, then try again.	تأكد أن SQL Server يعمل ثم حاول مرة أخرى.
+Unexpected error	خطأ غير متوقع
+Something went wrong	حدث خطأ ما
+Please try again	حاول مرة أخرى من فضلك
+Reference 	الرقم المرجعي 
+Awaiting store acceptance	في انتظار قبول المتجر
+The store is preparing your order. Finding a rider	المتجر يحضّر طلبك. جارٍ البحث عن مندوب
+If you cancel, you get back	إذا ألغيت الطلب، تسترد
+. It is recorded against your cash payment, so nothing is added to your wallet.	. يُسجَّل المبلغ على دفعتك النقدية، لذلك لا يُضاف شيء إلى محفظتك.
+. It will be added to your wallet balance.	. يُضاف المبلغ إلى رصيد محفظتك.
+Add your first address to see stores in your area.	أضف أول عنوان لك لترى المتاجر في منطقتك.
+Choose an address to see which businesses can deliver to you.	اختر عنوانًا لترى المتاجر التي توصّل إليك.
+No activity during these dates.	لا يوجد نشاط في هذه الفترة.
+No business registered	لا يوجد متجر مسجّل
+Register your business to start selling. An admin reviews it before it goes live.	سجّل متجرك لتبدأ البيع. يراجعه أحد المسؤولين قبل ظهوره.
+No saved products yet.	لا توجد منتجات محفوظة بعد.
+No unused vouchers.	لا توجد قسائم غير مستخدمة.
+Save a store from its menu to find it here.	احفظ متجرًا من صفحته لتجده هنا.
+Try another name, area, or category.	جرّب اسمًا أو منطقة أو فئة أخرى.
+Your first order will appear here.	سيظهر طلبك الأول هنا.
+your next address	عنوانك القادم
