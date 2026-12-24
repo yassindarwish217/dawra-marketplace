@@ -26,6 +26,14 @@ public static partial class Localizer
 
     private static string Or(string text) => Lookup(text) ?? text;
 
+    // Arabic without hamza, and with ه for ة and ي for ى, the way most people type it in a search box.
+    public static string Plain(string text) =>
+        text.Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ى', 'ي').Replace('ة', 'ه');
+
+    // Food types are stored in English, so an Arabic search such as "حلويات" is turned back into "Desserts".
+    public static string KindsNamed(string arabic) =>
+        string.Join('|', Arabic.Where(entry => entry.Key.Length <= 20 && Plain(entry.Value).Contains(Plain(arabic), StringComparison.Ordinal)).Select(entry => entry.Key));
+
     private static readonly string[] Months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
     // "16 Dec 2028" becomes "16 ديسمبر 2028" (Egyptian apps keep Western digits).
     private static string MonthOf(string abbreviation) =>
@@ -34,6 +42,10 @@ public static partial class Localizer
     private static string Date(string text) =>
         DateTime.TryParseExact(text, "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
             ? $"{d.Day} {Months[d.Month - 1]} {d.Year}" : text;
+    // Arabic has its own words for one, two, 3 to 10, and more.
+    private static string Number(Match m, string one, string two, string few, string many) =>
+        int.TryParse(m.Groups[1].Value, out var n) ? n switch { 1 => one, 2 => two, >= 3 and <= 10 => $"{n} {few}", _ => $"{n} {many}" } : m.Value;
+
     private static readonly (Regex Pattern, Func<Match, string> Replace)[] Rules =
     [
         (new(@"^Est\. (\d+) min$"), m => $"حوالي {m.Groups[1].Value} دقيقة"),
@@ -49,15 +61,15 @@ public static partial class Localizer
         (new(@"^([A-Z][a-z]{2}) (\d{1,2}), (\d\d:\d\d)$"), m => $"{m.Groups[2].Value} {MonthOf(m.Groups[1].Value)}، {m.Groups[3].Value}"),
         (new(@"^Use by (.+)$"), m => $"صالحة حتى {Date(m.Groups[1].Value)}"),
         (new(@"^(\d{1,2} [A-Z][a-z]{2} \d{4})(, \d\d:\d\d)?$"), m => Date(m.Groups[1].Value) + m.Groups[2].Value.Replace(",", "،")),
-        (new(@"^(\d+) reviews?$"), m => $"{m.Groups[1].Value} تقييم"),
+        (new(@"^(\d+) reviews?$"), m => Number(m, "تقييم واحد", "تقييمان", "تقييمات", "تقييمًا")),
         (new(@"^(\d+) open$"), m => $"{m.Groups[1].Value} مفتوح"),
         (new(@"^(\d+) waiting$"), m => $"{m.Groups[1].Value} في الانتظار"),
         (new(@"^(\d+) riders?$"), m => $"{m.Groups[1].Value} مندوب"),
         (new(@"^(.+): (\d+) open, (\d+) waiting, (\d+) riders?, (.+)$"),
             m => $"{Or(m.Groups[1].Value)}: {m.Groups[2].Value} مفتوح، {m.Groups[3].Value} في الانتظار، {m.Groups[4].Value} مندوب، {Or(m.Groups[5].Value)}"),
-        (new(@"^(\d+) stores?$"), m => $"{m.Groups[1].Value} متجر"),
-        (new(@"^(\d+) orders?$"), m => $"{m.Groups[1].Value} طلب"),
-        (new(@"^(\d+) products?$"), m => $"{m.Groups[1].Value} منتج"),
+        (new(@"^(\d+) stores?$"), m => Number(m, "متجر واحد", "متجران", "متاجر", "متجرًا")),
+        (new(@"^(\d+) orders?$"), m => Number(m, "طلب واحد", "طلبان", "طلبات", "طلبًا")),
+        (new(@"^(\d+) products?$"), m => Number(m, "منتج واحد", "منتجان", "منتجات", "منتجًا")),
         (new(@"^One less (.+)$"), m => $"قلّل {m.Groups[1].Value}"),
         (new(@"^One more (.+)$"), m => $"زوّد {m.Groups[1].Value}"),
         (new(@"^Add (.+) to cart$"), m => $"أضف {m.Groups[1].Value} إلى السلة"),

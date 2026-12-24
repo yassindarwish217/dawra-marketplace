@@ -276,7 +276,7 @@ form:has([name='method']):not(:has([value='Card']:checked)) label:has(select[nam
 .order-card a { text-decoration: none; }
 .order-card a::after { content: ''; position: absolute; inset: 0; }
 .order-card:hover { background: linear-gradient(var(--soft), var(--soft)) no-repeat; }
-.status { display: inline-block; width: fit-content; padding: 3px 12px; border-radius: 999px; background: var(--soft); font-size: .88rem; font-weight: 700; }
+.status { display: inline-block; flex: none; width: fit-content; white-space: nowrap; padding: 3px 12px; border-radius: 999px; background: var(--soft); font-size: .88rem; font-weight: 700; }
 .status.good { background: var(--good-soft); color: var(--good); }
 .status.bad { background: var(--bad-soft); color: var(--bad); }
 .status.live { background: var(--live-soft); }

@@ -348,7 +348,7 @@ Save card	حفظ البطاقة
 Save changes	حفظ التغييرات
 Save discount	حفظ الخصم
 Save product	حفظ المنتج
-Saved	المحفوظات
+Saved	محفوظ
 Saved addresses	العناوين المحفوظة
 Saved card	البطاقة المحفوظة
 Saved cards	البطاقات المحفوظة
@@ -496,6 +496,7 @@ Customer login	دخول العميل
 Partner login	دخول الشريك
 Rider login	دخول المندوب
 Subtotal	المجموع الفرعي
+Delivery time	وقت التوصيل
 Delivery fee	رسوم التوصيل
 Discount	الخصم
 Total	الإجمالي
@@ -725,8 +726,7 @@ Restaurants on Dawra	مطاعم على دورة
 Sell your menu and follow your kitchen.	بيع منتجاتك وتابع مطبخك.
 Deliver nearby and see your earnings.	وصّل طلبات قريبة وتابع أرباحك.
 Run the areas, stores and reports.	إدارة المناطق والمتاجر والتقارير.
-Search for a dish or a restaurant	ابحث عن أكلة أو مطعم
-Search stores and dishes	ابحث في المتاجر والأطباق
+Search dishes and stores	ابحث عن أكلة أو متجر
 Kinds of food	أنواع الأكل
 Filters	الفلاتر
 Change	تغيير
@@ -746,3 +746,4 @@ Admin account created.	تم إنشاء حساب المسؤول.
 Customer blacklisted.	تم حظر العميل.
 None · Super Admin	بدون · مسؤول عام
 The available items of that order were copied into a new cart for the address you chose, and it is now your active address. Review them before checking out.	نُسخت المنتجات المتاحة من هذا الطلب إلى سلة جديدة للعنوان الذي اخترته، وأصبح هو عنوانك النشط. راجعها قبل إتمام الطلب.
+Order food and pharmacy items to your door.	اطلب أكل واحتياجات الصيدلية لحد بابك.

@@ -156,7 +156,7 @@ The store and dish photos come from [Unsplash](https://unsplash.com) under the [
 | `stores/koshk-el-foul.jpg` | [Burak B](https://unsplash.com/@brkbbygt) | [Photo](https://unsplash.com/photos/FIZm4yokxo8) |
 | `stores/leaf-and-lentil.jpg` | [Farhad Ibrahimzade](https://unsplash.com/@ferhadd) | [Photo](https://unsplash.com/photos/59lfMHMZugY) |
 | `stores/masala-lane.jpg` | [Zoshua Colah](https://unsplash.com/@zoshuacolah) | [Photo](https://unsplash.com/photos/YNMLJcE9sdk) |
-| `stores/nile-kitchen.jpg` | [Charles-Albert Clarysse](https://unsplash.com/@charlesalb) | [Photo](https://unsplash.com/photos/5B_sfWV2TE) |
+| `stores/nile-kitchen.jpg` | [Takashi Yamada](https://unsplash.com/@tkcymd) | [Photo](https://unsplash.com/photos/YNfDiSsuU_E) |
 | `stores/palm-table.jpg` | [Christopher Chung](https://unsplash.com/@christopher_chung_photography) | [Photo](https://unsplash.com/photos/Avi5cKHSLw8) |
 | `stores/patty-nine.jpg` | [Dan Gold](https://unsplash.com/@danielcgold) | [Photo](https://unsplash.com/photos/E6HjQaB7UEA) |
 | `stores/semolina-street.jpg` | [Kelsey Curtis](https://unsplash.com/@kelseycurtis) | [Photo](https://unsplash.com/photos/3w1wA) |

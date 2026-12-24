@@ -77,7 +77,7 @@ public static partial class Shop
             Add("sort", sort == "name" ? null : sort); Add("open", openOnly ? "1" : null); Add("deals", dealsOnly ? "1" : null);
             return "/shop" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
         }
-        var plates = string.Concat(kinds.OrderBy(k => k.Number("dishes") == 0 ? 2 : MenuOrder(k.Text("category")) == 0 ? 0 : 1).Select(k =>
+        var plates = string.Concat(kinds.OrderBy(k => k.Number("dishes") == 0 ? 2 : MenuOrder(k.Text("category")) > 0 || k.Text("category") is "Starters" or "Salads" or "Soups" ? 1 : 0).Select(k =>
         {
             var kind = k.Text("category");
             bool picked = string.Equals(kind, selection, StringComparison.OrdinalIgnoreCase);
@@ -88,7 +88,7 @@ public static partial class Shop
             <a class='address' href='/shop/addresses'>{Icon("pin")}<span class='address-text'><span>Delivering to</span> <strong>{Encode(zone)}</strong> <span>{Encode(profile.Text("active_address"))}</span></span><span class='change'>Change</span></a>
             <form class='finder' method='get' action='/shop'>
               {(selection is null ? "" : Hidden("category", selection))}
-              <label class='search'><span class='hidden-label'>Search stores and dishes</span><input type='search' name='keyword' maxlength='100' {Value(term)} placeholder='Search for a dish or a restaurant'></label>
+              <label class='search'><span class='hidden-label'>Search dishes and stores</span><input type='search' name='keyword' maxlength='100' {Value(term)} placeholder='Search dishes and stores'></label>
               <button type='submit' class='search-go' aria-label='Search'>{Icon("search")}</button>
               <details class='filters'>
                 <summary>{Icon("filter")}<span>Filters</span>{(filters > 0 ? $"<span class='badge'>{filters}</span>" : "")}</summary>
@@ -103,7 +103,7 @@ public static partial class Shop
             </form>
             """ + (plates.Length == 0 ? "" : $"<nav class='plates' aria-label='Kinds of food'>{plates}</nav>");
 
-        // Arabic names are compared without hamza and accent differences, the way people type them.
+        // Arabic is compared the way people type it: without hamza, and with ه for ة and ي for ى.
         var matches = await db.QueryAsync(StoreCards + """
 
             WHERE b.status = 'Active'
@@ -115,8 +115,9 @@ public static partial class Shop
                     AND (@deals = 0 OR p.discount_amount > 0)
                     AND (@keyword IS NULL OR CHARINDEX(@keyword, b.name) > 0 OR CHARINDEX(@keyword, p.name) > 0
                          OR CHARINDEX(@keyword, p.category) > 0 OR CHARINDEX(@keyword, r.cuisine_type) > 0
-                         OR CHARINDEX(@keyword COLLATE Arabic_100_CI_AI, b.name_ar COLLATE Arabic_100_CI_AI) > 0
-                         OR CHARINDEX(@keyword COLLATE Arabic_100_CI_AI, p.name_ar COLLATE Arabic_100_CI_AI) > 0)
+                         OR CHARINDEX(@arabic, TRANSLATE(b.name_ar, N'أإآىة', N'ااايه')) > 0
+                         OR CHARINDEX(@arabic, TRANSLATE(p.name_ar, N'أإآىة', N'ااايه')) > 0
+                         OR EXISTS (SELECT 1 FROM STRING_SPLIT(@kinds, '|') kind WHERE kind.value IN (p.category, r.cuisine_type, r.food_category)))
               )
             ORDER BY availability.is_open DESC,
                      CASE WHEN @sort = 'rated' THEN ratings.avg_rating END DESC,
@@ -125,7 +126,8 @@ public static partial class Shop
                           WHEN @sort = 'name' AND CHARINDEX(@keyword, b.name) = 1 THEN 1 ELSE 2 END,
                      CASE WHEN r.business_id IS NULL THEN 1 ELSE 0 END, b.name, b.business_id;
             """, ct, Text("@zone", zone, 50), Flag("@all_areas", allAreas), Flag("@open_only", openOnly), Flag("@deals", dealsOnly),
-            Text("@keyword", term, 100), Text("@category", selection, 50), Text("@sort", sort, 10));
+            Text("@keyword", term, 100), Text("@arabic", term is null ? null : Localizer.Plain(term), 100),
+            Text("@kinds", term is null ? null : Localizer.KindsNamed(term), 4000), Text("@category", selection, 50), Text("@sort", sort, 10));
 
         content += $"<section aria-labelledby='store-results'><div class='results-title'><h1 id='store-results'>{(term is null && selection is null ? "What’s nearby?" : Encode(selection ?? term))}</h1>" +
             $"<span>{matches.Count} {(matches.Count == 1 ? "store" : "stores")}</span></div>" +

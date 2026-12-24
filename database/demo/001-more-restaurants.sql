@@ -379,7 +379,7 @@ INSERT INTO @dishes VALUES
 INSERT INTO @dishes VALUES
     ('Sokkar Sweets', 'Desserts', 'Basbousa with Almonds', N'بسبوسة باللوز', 60, 0, 'food/basbousa-with-almonds.jpg',
      'Semolina cake soaked in syrup', N'كيك السميد بالشربات'),
-    ('Sokkar Sweets', 'Desserts', 'Konafa Nests', N'عش البلبل', 85, 10, 'food/konafa-nests.jpg',
+    ('Sokkar Sweets', 'Desserts', 'Konafa Nests', N'كنافة عش البلبل', 85, 10, 'food/konafa-nests.jpg',
      'Four crisp pastry nests filled with pistachio', N'أربع قطع كنافة مقرمشة محشوة بالفستق'),
     ('Sokkar Sweets', 'Desserts', 'Baklava', N'بقلاوة', 95, 0, 'food/baklava.jpg',
      'Six pieces with pistachio', N'ست قطع بالفستق'),
