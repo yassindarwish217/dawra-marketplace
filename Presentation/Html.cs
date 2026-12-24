@@ -37,7 +37,9 @@ public sealed class Html(IAntiforgery antiforgery)
         // Everyday pages sit in the menu (a bar at the bottom on phones). Customers find the rest on their account page,
         // the other roles in a small menu in the corner.
         var navigation = !signedIn ? "" : customer ? Flow.Navigation(context) + NavLink(context, "/home", "Account", icon: "account")
-            : NavLink(context, "/home", "Dashboard", icon: "home") + Flow.Navigation(context);
+            : (context.User.IsInRole("Partner") ? NavLink(context, "/home", "Orders", icon: "orders")
+                : context.User.IsInRole("Rider") ? NavLink(context, "/home", "Deliveries", icon: "scooter")
+                : NavLink(context, "/home", "Dashboard", icon: "home")) + Flow.Navigation(context);
         var corner = !signedIn ? "<a class='for-business' href='/#roles'>For businesses &amp; riders</a><a class='button nav-signin' href='/login/customer'>Log in</a>"
             : customer ? "" : "<details class='corner-menu'><summary aria-label='Account menu'>" + Icon("account") + "</summary><div>" +
                 NavLink(context, "/account/password", "Password") + Post(context, "/logout", "", "Log out") + "</div></details>";
@@ -95,13 +97,19 @@ public sealed class Html(IAntiforgery antiforgery)
         "orders" => "<path d='M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8.5h6M9 12.5h6'/>",
         "account" => "<circle cx='12' cy='8' r='4'/><path d='M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6'/>",
         "home" => "<path d='M4 11.5 12 4.5l8 7V20h-5.5v-5h-5v5H4z'/>",
-        "manage" => "<path d='M4 9.5 5.5 4h13L20 9.5M5 11v9h14v-9M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.400 0 2.7 2.7 0 0 0 5.3 0M10 20v-5h4v5'/>",
+        "manage" => "<path d='M4 9.5 5.5 4h13L20 9.5M5 11v9h14v-9M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M10 20v-5h4v5'/>",
         "reports" => "<path d='M5 20v-7M12 20V5M19 20v-10M3 20.5h18'/>",
         "search" => "<circle cx='10.5' cy='10.5' r='6.5'/><path d='m15.5 15.5 5 5'/>",
         "filter" => "<path d='M4 7h9M19 7h1M4 17h1M11 17h9'/><circle cx='16' cy='7' r='2.5'/><circle cx='8' cy='17' r='2.5'/>",
         "pin" => "<path d='M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z'/><circle cx='12' cy='9.5' r='2.5'/>",
         "heart" => "<path d='M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z'/>",
         "card" => "<path d='M3.5 6h17v12h-17zM3.5 10h17'/>",
+        "scooter" => "<circle cx='5.5' cy='17.5' r='2.5'/><circle cx='18.5' cy='17.5' r='2.5'/><path d='M8 17.5h6.5l3-5.5L15.5 6H13M3 14.5C3 12 5 11 7.5 11H12v6.5M17.5 12l1 3'/>",
+        "cash" => "<path d='M3 7h18v10H3z'/><circle cx='12' cy='12' r='2.6'/><path d='M6 10v4M18 10v4'/>",
+        "clock" => "<circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3 2'/>",
+        "camera" => "<path d='M4 8h3.5L9 5.5h6L16.5 8H20v11H4z'/><circle cx='12' cy='13' r='3.4'/>",
+        "plus" => "<path d='M12 5v14M5 12h14'/>",
+        "menu" => "<path d='M7 3.5v17M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5M17 20.5v-7M17 13.5c-2 0-3-2-3-5s1.3-5 3-5z'/>",
         "key" => "<circle cx='8' cy='12' r='4'/><path d='M12 12h8.5v3.5M17 12v3'/>",
         _ => ""
     } + "</svg>";

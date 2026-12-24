@@ -140,6 +140,8 @@ app.MapGet("/denied", (HttpContext context, Html html) => html.Page(context, "Ac
     Html.Link("/home", "My workspace"), 403));
 Accounts.Map(app);
 Workspaces.Map(app);
+PartnerHome.Map(app);
+RiderHome.Map(app);
 Shop.Map(app);
 PartnerManagement.Map(app);
 Reports.Map(app);

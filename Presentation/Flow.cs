@@ -71,8 +71,8 @@ internal static class Flow
             return Item("/shop", "Browse", "browse") +
                 NavLink(context, "/shop/cart", "Cart", context.Items["ShopProfile"] is Row profile ? profile.Number("cart_items") : 0, "cart") +
                 Item("/shop/orders", "Orders", "orders");
-        if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Manage business", "manage") + Item("/partner/reports", "Reports", "reports");
-        if (context.User.IsInRole("Rider")) return Item("/rider/reports", "History & earnings", "reports");
+        if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Menu", "menu") + Item("/partner/reports", "Reports", "reports");
+        if (context.User.IsInRole("Rider")) return Item("/rider/reports", "Earnings", "reports");
         if (context.User.IsInRole("Admin")) return Item("/admin/manage", "Manage", "manage") + Item("/admin/reports", "Reports", "reports");
         return "";
     }
