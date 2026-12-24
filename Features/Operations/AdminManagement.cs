@@ -35,8 +35,8 @@ internal static class AdminManagement
             """, c.RequestAborted, Text("@search", search?.Trim(), 100));
         return html.Page(c, "User directory", Heading("User directory", "Find an account by name or username.") +
             "<form class='filter-bar' method='get'>" + Input("Search", "search", 100, "search", false, Value(search)) +
-            "<button>Find users</button></form>" + Link("/admin/manage#blacklist-a-customer", "Manage customer access") +
-            Link("/admin/manage#create-an-admin", "Create an admin") +
+            "<button>Find users</button></form><div class='actions'>" + Link("/admin/manage#blacklist-a-customer", "Manage customer access") +
+            Link("/admin/manage#create-an-admin", "Create an admin") + "</div>" +
             Table("Accounts", users, ("username","Username"), ("display_name","Name"), ("user_role","Role"), ("account_status","Access")));
     }
 

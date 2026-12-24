@@ -49,7 +49,6 @@ Average rating	متوسط التقييم
 Average tracked minutes	متوسط الدقائق المسجّلة
 Avg. delivery minutes	متوسط دقائق التوصيل
 Avg. minutes (all time)	متوسط الدقائق (كل الوقت)
-Awaiting acceptance	في انتظار قبول المتجر
 Back to browse	العودة للتصفح
 Back to start	العودة للبداية
 Blacklist a customer	حظر عميل
@@ -190,7 +189,6 @@ Gross sales (EGP)	إجمالي المبيعات (ج.م)
 Headline	عنوان التقييم
 History & earnings	السجل والأرباح
 History and earnings	السجل والأرباح
-In delivery	في الطريق
 Invalid dates	تواريخ غير صحيحة
 Invalid filters	فلاتر غير صحيحة
 Invalid password length.	طول كلمة المرور غير صحيح.
@@ -436,7 +434,6 @@ Username	اسم المستخدم
 Vehicle type	نوع المركبة
 Voucher	قسيمة
 Voucher issued.	تم إصدار القسيمة.
-Waiting for a rider	في انتظار مندوب
 Wallet	المحفظة
 Wallet balance	رصيد المحفظة
 Website	الموقع الإلكتروني
@@ -480,7 +477,6 @@ Partner	شريك
 Rider	مندوب
 Admin	مسؤول
 Customers	العملاء
-Partners	الشركاء
 Riders	المندوبون
 Admins	المسؤولون
 Password	كلمة المرور
@@ -502,9 +498,6 @@ Discount	الخصم
 Total	الإجمالي
 Store accepted	المتجر قبل الطلب
 Rider assigned	تم تعيين مندوب
-Light	فاتح
-Dark	داكن
-Theme	المظهر
 Not found	غير موجود
 Access denied	غير مسموح
 Form expired	انتهت صلاحية النموذج

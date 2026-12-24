@@ -174,15 +174,11 @@ public static class Workspaces
         content = Dashboard(business.Text("business_name"),
             $"{business.Text("zone_name")} · {business.Text("status")} · {Hours(business["opening_hour"], business["closing_hour"])}",
             Link("/partner/manage#inventory", "Manage inventory", "button") + Link("/partner/reports", "Sales reports")) +
-            "<div class='metric-grid'>" +
-            Metric("Awaiting acceptance", incoming.Where(r => r.Text("status") == "Placed").Select(r => r.Number("suborder_id")).Distinct().Count().ToString()) +
-            Metric("Waiting for a rider", orders.Count(o => o.Text("status") == "Accepted").ToString()) +
-            Metric("In delivery", orders.Count(o => o.Text("status") is "Assigned" or "Picked Up").ToString()) +
+            Flow.Message(context, ("accepted", "Order accepted. A rider picks it up as soon as one is free.")) +
+            (business.Text("suspension_reason").Length > 0 ? Notice(business.Text("suspension_reason")) : "") +
+            Board(context, html, incoming) + "<div class='metric-grid'>" +
             Metric("Delivered sales · all time", Flow.EGP(orders.Where(o => o.Text("status") == "Delivered").Sum(o => Flow.Number(o, "total_price")))) +
             Metric("Products at 5 units or less", products.Count(p => p.Number("stock") <= 5).ToString()) + "</div>";
-        content += Flow.Message(context, ("accepted", "Order accepted. A rider picks it up as soon as one is free.")) +
-            Board(context, html, incoming);
-        if (business.Text("suspension_reason").Length > 0) content += Notice(business.Text("suspension_reason"));
         content += Table("Store orders", orders, ("order_id","Order"), ("order_date","Placed"), ("status","Stage"),
                 ("total_price","Products (EGP)"), ("delivered_at","Delivered")) +
             Table("Stock overview", products, ("product_name","Product"), ("category","Category"),

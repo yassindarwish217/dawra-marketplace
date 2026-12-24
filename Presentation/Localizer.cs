@@ -154,7 +154,7 @@ public static partial class Localizer
 
     [GeneratedRegex(@">([^<>]+)<")]
     private static partial Regex TextNode();
-    [GeneratedRegex(@"\b(aria-label|placeholder|title|data-confirm|data-live-text|data-live-button|alt)='([^']*)'")]
+    [GeneratedRegex(@"\b(aria-label|data-label|placeholder|title|data-confirm|data-live-text|data-live-button|alt)='([^']*)'")]
     private static partial Regex Attribute();
     [GeneratedRegex(@"^EGP ([\d,]+\.\d\d)$")]
     private static partial Regex Money();
