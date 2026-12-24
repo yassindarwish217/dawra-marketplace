@@ -892,7 +892,10 @@ BEGIN
         values (@name, @description, @category, @price, 0, @is_available, @business_id, isnull(@stock, 0));
     ELSE
         update Product
-        set name = @name, description = @description, category = @category,
+        set -- An Arabic text describes the old wording, so it goes away when the partner changes that wording.
+            name_ar = case when name = @name then name_ar end,
+            description_ar = case when isnull(description, '') = isnull(@description, '') then description_ar end,
+            name = @name, description = @description, category = @category,
             price = @price, is_available = @is_available
         where product_id = @product_id;
     RETURN 0;
@@ -1524,8 +1527,8 @@ AS
 RETURN
 (
     SELECT p.product_id,
-           p.name AS product_name,
-           b.name AS business_name,
+           p.name AS product_name, p.name_ar AS product_name_ar, p.image,
+           b.name AS business_name, b.name_ar AS business_name_ar,
            CASE WHEN p.is_available = 1 AND p.stock > 0 AND b.status = 'Active' THEN 1 ELSE 0 END AS is_orderable
     FROM Favorite_Product fp
     JOIN Product p ON p.product_id = fp.product_id
@@ -1542,8 +1545,8 @@ RETURN
 (
     select top 10
            p.product_id,
-           p.name as product_name,
-           b.name as business_name,
+           p.name as product_name, p.name_ar as product_name_ar, p.image,
+           b.name as business_name, b.name_ar as business_name_ar,
            p.category,
            p.price - p.discount_amount as final_price
     from Product p
@@ -1884,7 +1887,7 @@ as
 return
 (
     select b.business_id,
-           b.name as business_name,
+           b.name as business_name, b.name_ar as business_name_ar, b.image,
            b.description,
            b.link_website,
            case when r.business_id is not null then 'Restaurant' else 'Pharmacy' end as business_type,
@@ -1923,7 +1926,7 @@ as
 return
 (
     select p.product_id,
-           p.name as product_name,
+           p.name as product_name, p.name_ar as product_name_ar, p.image,
            p.description,
            p.category,
            p.price,
@@ -2030,9 +2033,9 @@ as
 RETURN
 (
     select ci.product_id,
-           p.name as product_name,
+           p.name as product_name, p.name_ar as product_name_ar, p.image,
            b.business_id,
-           b.name as business_name,
+           b.name as business_name, b.name_ar as business_name_ar,
            ci.quantity,
            ci.notes,
            p.price - p.discount_amount as unit_price,
@@ -2066,8 +2069,9 @@ as
 return
 (
     select b.business_id,
-           b.name as business_name,
-           b.description,
+           b.name as business_name, b.name_ar as business_name_ar, b.image,
+           b.description, b.description_ar,
+           r.cuisine_type, r.food_category, z.delivery_fee,
            b.link_website,
            z.zone_name,
            b.opening_hour,
@@ -2083,6 +2087,7 @@ return
             where s.business_id = b.business_id) as number_of_ratings
     from Business b
     inner join Zone z on z.zone_id = b.zone_id
+    left join Restaurant r on r.business_id = b.business_id
     where b.business_id = @business_id
 );
 GO
@@ -2094,8 +2099,8 @@ AS
 RETURN
 (
     SELECT p.product_id,
-           p.name AS product_name,
-           p.description,
+           p.name AS product_name, p.name_ar AS product_name_ar, p.image,
+           p.description, p.description_ar,
            p.category,
            p.price,
            p.discount_amount,
@@ -2114,7 +2119,7 @@ return
 (
     select s.suborder_id,
            b.business_id,
-           b.name as business_name,
+           b.name as business_name, b.name_ar as business_name_ar, b.image,
            s.status,
            s.total_price,
            s.delivery_fee,
