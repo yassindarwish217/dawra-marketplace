@@ -78,7 +78,7 @@ internal static class CustomerOrders
                 Estimate(status, order, part, zoneMinutes, now) +
                 (status == "Placed" ? "<p>Awaiting store acceptance</p>" :
                  status == "Accepted" ? "<p>The store is preparing your order. Finding a rider</p>" :
-                 status == "Cancelled" ? "" : $"<p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>") +
+                 status == "Cancelled" ? CancelReason(ctx, part) : $"<p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>") +
                 $"<p class='muted'>Products {EGP(Number(part, "total_price"))} · Delivery {EGP(Number(part, "delivery_fee"))}</p>";
             if (status == "Delivered")
             {
@@ -106,6 +106,16 @@ internal static class CustomerOrders
             "Copy available items into a new cart and make the selected address active?"));
         return html.Page(ctx, $"Order {id}", content + "</aside></div>");
     }
+
+    // What the store said when it rejected this part. Other cancellations have no reason to show.
+    private static string CancelReason(HttpContext ctx, Row part) => part.Text("cancel_reason") switch
+    {
+        "Sold out" => $"{Encode(Name(ctx, part, "cancel_product"))} is sold out.",
+        "Too busy" => "The store is too busy right now.",
+        "Closing" => "The store is closing.",
+        "No answer" => "The store did not answer in time.",
+        _ => ""
+    } is { Length: > 0 } reason ? $"<p class='cancel-reason'><strong>The store could not take this order</strong> <span>{reason}</span></p>" : "";
 
     // Predicts when a part of an order arrives from data the database already has:
     // the business's promised delivery time and the zone's real pickup-to-door average (ZoneDeliveryPerformance).

@@ -45,6 +45,8 @@ internal static class Messages
         [("availability", -1)] = "Your availability could not be changed. Refresh the page and try again.",
         [("accepted", -1)] = "Choose a valid order.",
         [("accepted", -4)] = "This order is no longer awaiting your acceptance.",
+        [("rejected", -1)] = "Choose why you are rejecting this order.",
+        [("rejected", -4)] = "This order is not new anymore, so it cannot be rejected.",
         [("delivery", -1)] = "This delivery no longer exists. Refresh the page.",
         [("delivery", -3)] = "This delivery is not assigned to you.",
         [("delivery", -4)] = "This delivery already moved to another step. Refresh the page to see where it is now.",

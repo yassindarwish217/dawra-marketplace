@@ -30,7 +30,7 @@ public static class Assets
             if (seen === null) { seen = message.data; return; }
             if (message.data === seen) return;
             seen = message.data;
-            const busy = document.activeElement && document.activeElement.matches('input, textarea, select');
+            const busy = document.activeElement && document.activeElement.matches('input, textarea, select') || document.querySelector('.reject[open]');
             if (!busy) { location.reload(); return; }
             if (document.querySelector('.live-banner')) return;
             const banner = document.createElement('div');

@@ -765,3 +765,15 @@ Enter a name, a menu section and a price above 0. If the product has a discount,
 Earnings by day	الأرباح حسب اليوم
 Earnings by week	الأرباح حسب الأسبوع
 Earnings by month	الأرباح حسب الشهر
+Reject	رفض
+Reject order	رفض الطلب
+Why can’t you take it?	لماذا لا يمكنك قبوله؟
+We are too busy	لدينا ضغط كبير
+We are closing	سنغلق قريبًا
+Order rejected. The customer can see why.	تم رفض الطلب. يرى العميل السبب.
+Choose why you are rejecting this order.	اختر سبب رفض الطلب.
+This order is not new anymore, so it cannot be rejected.	هذا الطلب لم يعد جديدًا، فلا يمكن رفضه.
+The store could not take this order	لم يتمكن المتجر من قبول هذا الطلب
+The store is too busy right now.	لدى المتجر ضغط كبير الآن.
+The store is closing.	المتجر على وشك الإغلاق.
+The store did not answer in time.	لم يرد المتجر في الوقت المحدد.

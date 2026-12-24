@@ -187,10 +187,11 @@ public class SqlCartAndRefundTests
             EXEC dbo.Auto_Cancel_Stale 20;
             SELECT @part AS part,
                    (SELECT status FROM dbo.SubOrder WHERE suborder_id = @part) AS status,
+                   (SELECT cancel_reason FROM dbo.SubOrder WHERE suborder_id = @part) AS reason,
                    (SELECT refunded_amount FROM dbo.Payment WHERE order_id = @order) - @refunded AS refunded;
             ROLLBACK;
             """, Ct, Int("@cart", cart))).Single();
-        Assert.Equal("Cancelled", result.Text("status"));
+        Assert.Equal(("Cancelled", "No answer"), (result.Text("status"), result.Text("reason")));
         Assert.True(Convert.ToDecimal(result["refunded"]) > 0);
     }
 

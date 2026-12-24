@@ -13,6 +13,7 @@ internal static class PartnerHome
     {
         app.MapGet("/partner", Orders).RequireAuthorization(policy => policy.RequireRole("Partner"));
         app.MapPost("/partner/accept", Accept).RequireAuthorization(policy => policy.RequireRole("Partner"));
+        app.MapPost("/partner/reject", Reject).RequireAuthorization(policy => policy.RequireRole("Partner"));
     }
 
     private static async Task<IResult> Orders(HttpContext context, Html html, Database db)
@@ -35,7 +36,7 @@ internal static class PartnerHome
 
         var store = Int("@business", business.Number("business_id"));
         var active = await db.QueryAsync("""
-            SELECT s.order_id, s.suborder_id, s.status, s.total_price, p.name AS product, p.name_ar AS product_ar, p.image, ci.quantity, ci.notes,
+            SELECT s.order_id, s.suborder_id, s.status, s.total_price, p.product_id, p.name AS product, p.name_ar AS product_ar, p.image, ci.quantity, ci.notes,
                    DATEDIFF(minute, o.order_date, GETDATE()) AS minutes_open, u.first_name + ' ' + u.last_name AS rider_name
             FROM dbo.SubOrder s
             JOIN dbo.Orders o ON o.order_id = s.order_id
@@ -62,7 +63,7 @@ internal static class PartnerHome
             """, ct, Int("@id", id));
 
         var content = Head(context, business) +
-            Message(context, ("accepted", "Order accepted. A rider picks it up as soon as one is free.")) +
+            Message(context, ("accepted", "Order accepted. A rider picks it up as soon as one is free."), ("rejected", "Order rejected. The customer can see why.")) +
             Notice(business.Text("suspension_reason")) + Board(context, html, active) +
             "<div class='shop-columns'>" + Finished(context, finished, all);
         if (low.Count > 0)
@@ -133,7 +134,17 @@ internal static class PartnerHome
             $"<header><h4>Order {first.Number("order_id")}</h4><span class='ticket-time'>{Icon("clock")}<span>{minutes} min</span></span></header><ul>{items}</ul>" +
             (first.Text("rider_name").Length > 0 ? $"<p class='ticket-rider'>{Icon("scooter")}<span>{Encode(first.Text("rider_name"))}</span></p>" : "") +
             $"<p class='ticket-total'><span>Total</span> <strong>{EGP(Number(first, "total_price"))}</strong></p>" +
-            (isNew ? html.Post(context, "/partner/accept", Hidden("suborder_id", part.Key), "Accept order") : "") + "</article>";
+            (isNew ? html.Post(context, "/partner/accept", Hidden("suborder_id", part.Key), "Accept order") + RejectForm(context, html, part) : "") + "</article>";
+    }
+
+    // Rejecting asks for one reason, because the customer reads it. A product that ran out is also taken out of stock.
+    private static string RejectForm(HttpContext context, Html html, IGrouping<int, Row> part)
+    {
+        static string Reason(string value, string text) => $"<label><input type='radio' name='reason' value='{value}' required><span>{text}</span></label>";
+        return "<details class='reject'><summary>Reject</summary>" + html.Post(context, "/partner/reject", Hidden("suborder_id", part.Key) +
+            "<fieldset class='choices one'><legend>Why can’t you take it?</legend>" +
+            string.Concat(part.Select(item => Reason(item.Text("product_id"), $"{Encode(Name(context, item, "product"))} is sold out"))) +
+            Reason("Too busy", "We are too busy") + Reason("Closing", "We are closing") + "</fieldset>", "Reject order") + "</details>";
     }
 
     private static string Finished(HttpContext context, List<Row> rows, bool all)
@@ -156,5 +167,16 @@ internal static class PartnerHome
         if (!Positive(form["suborder_id"], out int id)) return Done("/partner", -1, "accepted");
         return Done("/partner", await db.ExecuteAsync("dbo.Accept_SubOrder", ct,
             Int("@suborder_id", id), Int("@partner_id", UserId(context))), "accepted");
+    }
+
+    private static async Task<IResult> Reject(HttpContext context, Database db)
+    {
+        var ct = context.RequestAborted;
+        var form = await context.Request.ReadFormAsync(ct);
+        // The reason is the number of the product that ran out, or one of the fixed texts, which the procedure checks.
+        bool soldOut = Positive(form["reason"], out int product);
+        if (!Positive(form["suborder_id"], out int id)) return Done("/partner", -1, "rejected");
+        return Done("/partner", await db.ExecuteAsync("dbo.Reject_SubOrder", ct, Int("@suborder_id", id), Int("@partner_id", UserId(context)),
+            Text("@reason", soldOut ? "Sold out" : form["reason"].ToString(), 20), Id("@product_id", soldOut ? product : null)), "rejected");
     }
 }

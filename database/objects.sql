@@ -218,7 +218,7 @@ END;
 GO
 
 -- h_CancelSubOrder
-CREATE OR ALTER PROCEDURE h_CancelSubOrder @suborder_id INT
+CREATE OR ALTER PROCEDURE h_CancelSubOrder @suborder_id INT, @reason VARCHAR(20) = NULL, @product_id INT = NULL
 as
 BEGIN
     DECLARE @order_id INT, @price DECIMAL(10,2), @fee DECIMAL(10,2), @amount DECIMAL(10,2),
@@ -234,7 +234,7 @@ BEGIN
     set @amount = @price + @fee
         - CASE WHEN @discount > 0 AND @products > 0 THEN ROUND(@discount * @price / @products, 2) ELSE 0 END;
 
-    update SubOrder set status = 'Cancelled' where suborder_id = @suborder_id;
+    update SubOrder set status = 'Cancelled', cancel_reason = @reason, cancel_product_id = @product_id where suborder_id = @suborder_id;
     EXEC h_RecomputeOrderStatus @order_id;
     -- Once every part is cancelled, everything still held goes back, so rounding never keeps money.
     IF (select status from Orders where order_id = @order_id) = 'Cancelled'
@@ -1280,6 +1280,29 @@ BEGIN
 END;
 GO
 
+-- Reject_SubOrder: a store that cannot take a new order gives it back with a reason, and the customer is refunded.
+-- When a product ran out, its stock becomes 0 so nobody orders it again; the other products return to stock.
+CREATE OR ALTER PROCEDURE Reject_SubOrder @suborder_id INT, @partner_id INT, @reason VARCHAR(20), @product_id INT
+AS
+BEGIN
+    DECLARE @business INT, @cart INT;
+    IF ISNULL(@reason, '') NOT IN ('Sold out', 'Too busy', 'Closing') RETURN -1;
+    SELECT @business = s.business_id, @cart = o.cart_id
+    FROM SubOrder s WITH (UPDLOCK, HOLDLOCK)
+    JOIN Business b ON b.business_id = s.business_id
+    JOIN Orders o ON o.order_id = s.order_id
+    WHERE s.suborder_id = @suborder_id AND s.status = 'Placed' AND b.partner_id = @partner_id;
+    IF @business IS NULL RETURN -4;
+    IF @reason <> 'Sold out' SET @product_id = NULL;
+    ELSE IF NOT EXISTS (SELECT 1 FROM CartItem ci JOIN Product p ON p.product_id = ci.product_id
+                        WHERE ci.cart_id = @cart AND p.product_id = @product_id AND p.business_id = @business) RETURN -1;
+
+    EXEC h_CancelSubOrder @suborder_id, @reason, @product_id;
+    UPDATE Product SET stock = 0 WHERE product_id = @product_id;
+    RETURN 0;
+END;
+GO
+
 -- Checkout_Cart
 CREATE OR ALTER PROCEDURE Checkout_Cart
     @cart_id INT, @voucher_id INT, @payment_method NVARCHAR(20), @card_id INT,
@@ -2170,11 +2193,14 @@ return
            b.expected_delivery_time,
            case when exists (select 1 from Feedback f where f.suborder_id = s.suborder_id)
                 then 1 else 0 end as has_feedback,
-           d.rider_rating
+           d.rider_rating,
+           s.cancel_reason,
+           cp.name as cancel_product, cp.name_ar as cancel_product_ar
     from SubOrder s
     inner join Business b on b.business_id = s.business_id
     left join Delivery d on d.suborder_id = s.suborder_id
     left join Users ru on ru.user_id = d.rider_id
+    left join Product cp on cp.product_id = s.cancel_product_id
     where s.order_id = @order_id
 );
 GO
@@ -2214,7 +2240,7 @@ BEGIN
     FETCH NEXT FROM stale INTO @part;
     WHILE @@FETCH_STATUS = 0
     BEGIN
-        EXEC h_CancelSubOrder @part;
+        EXEC h_CancelSubOrder @part, 'No answer';
         FETCH NEXT FROM stale INTO @part;
     END;
     CLOSE stale;
