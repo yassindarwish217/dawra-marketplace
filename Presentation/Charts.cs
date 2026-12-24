@@ -15,6 +15,8 @@ internal static class Charts
         int days = to.DayNumber - from.DayNumber + 1;
         var section = $"<section class='chart'><h2>{Encode(what)} by {(days <= 31 ? "day" : days <= 200 ? "week" : "month")}</h2>";
         if (amounts.Values.Sum() == 0) return section + "<p>Nothing in these days yet.</p></section>";
+        // A period of many years shows only the months from the first amount to the last.
+        if (days > 1100) (from, to) = (amounts.Keys.Min(), amounts.Keys.Max());
         int step = days <= 31 ? 1 : 7;
         var columns = new List<(DateOnly Start, DateOnly End, decimal Amount)>();
         for (var start = from; start <= to;)

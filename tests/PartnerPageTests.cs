@@ -50,6 +50,11 @@ public class PhotoAndChartTests
     }
 
     [Fact]
+    public void APeriodOfManyYearsStartsAtTheFirstSale() =>
+        Assert.Equal(3, Regex.Count(Charts.Columns("Sales", DateOnly.MinValue, DateOnly.MaxValue,
+            new Dictionary<DateOnly, decimal> { [new(2026, 10, 30)] = 50, [new(2026, 12, 2)] = 70 }), "<li "));
+
+    [Fact]
     public void WhatPeopleTypedIsNotTranslatedInsideATextBox() =>
         Assert.Equal("<label>القائمة<textarea>Menu</textarea></label>", Localizer.Translate("<label>Menu<textarea>Menu</textarea></label>"));
 
