@@ -482,6 +482,7 @@ form + .muted { margin-top: 14px; }
 .picker .wide { aspect-ratio: 16 / 9; height: auto; border-radius: 24px; }
 .pick { position: absolute; bottom: 14px; inset-inline-end: 14px; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding-inline: 16px; border-radius: 999px; background: #fff; color: #14213d; font-weight: 700; box-shadow: var(--lift); }
 .picker.round .pick { inset-inline: 0; bottom: 6px; width: fit-content; margin-inline: auto; }
+.picker:not(.chosen) .add + span, .picker.chosen .add { display: none; }
 .picker:hover .pick { background: #f3f5f4; }
 .picker:focus-within .pick { outline: 3px solid var(--good); outline-offset: 2px; }
 .editor { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 28px 64px; align-items: start; margin-top: 24px; }
@@ -526,14 +527,15 @@ textarea { resize: vertical; line-height: 1.5; }
 .plot li { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .plot svg { display: block; width: 100%; max-width: 44px; height: 190px; margin-top: 10px; overflow: visible; }
 .plot rect { fill: var(--good); }
-.plot li:hover rect, .plot li:focus-visible rect { fill: var(--ink); }
+.plot li:is(:hover, :focus) rect { fill: var(--ink); }
 .plot li:last-child { align-items: flex-end; }
 .plot small { margin-top: 8px; color: var(--muted); font-size: .8rem; line-height: 1; white-space: nowrap; }
-.tip { position: absolute; z-index: 3; bottom: 100%; display: none; padding: 6px 12px; border-radius: 10px; background: var(--ink); color: var(--page); font-size: .88rem; white-space: nowrap; text-align: center; }
+/* Always there for screen readers, and shown when a column is pointed at, tapped or reached with the keyboard. */
+.tip { position: absolute; z-index: 3; bottom: 100%; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; text-align: center; font-size: .88rem; }
 .tip strong { display: block; }
-.plot li:is(:hover, :focus-visible) .tip { display: block; }
-.plot li:first-child .tip { inset-inline-start: 0; }
-.plot li:last-child .tip { inset-inline-end: 0; }
+.plot li:is(:hover, :focus) .tip { width: auto; height: auto; overflow: visible; clip-path: none; padding: 6px 12px; border-radius: 10px; background: var(--ink); color: var(--page); }
+.plot li:nth-child(-n + 5) .tip { inset-inline-start: 0; }
+.plot li:nth-last-child(-n + 5) .tip { inset-inline: auto 0; }
 .chart > p { margin-top: 14px; padding: 40px 20px; border-radius: 20px; background: var(--soft); color: var(--muted); text-align: center; }
 .report-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 64px; align-items: start; margin-top: 44px; }
 main .report-columns section { margin: 0; }

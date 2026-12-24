@@ -19,7 +19,8 @@ internal static class Charts
         var columns = new List<(DateOnly Start, DateOnly End, decimal Amount)>();
         for (var start = from; start <= to;)
         {
-            var next = days <= 200 ? start.AddDays(step) : new DateOnly(start.Year, start.Month, 1).AddMonths(1);
+            // Weeks are counted back from the last day, so the newest one is always a whole week.
+            var next = days <= 200 ? start.AddDays(start == from && days % step > 0 ? days % step : step) : new DateOnly(start.Year, start.Month, 1).AddMonths(1);
             var end = next > to ? to : next.AddDays(-1);
             columns.Add((start, end, amounts.Where(a => a.Key >= start && a.Key <= end).Sum(a => a.Value)));
             start = next;

@@ -23,7 +23,7 @@ internal static class Photos
 
     // The photo with a camera button on it. The script shows the chosen photo there before anything is saved.
     public static string Picker(string photo, string shape, int width, int height) =>
-        $"<label class='picker {shape}'>{photo}<span class='pick'>{Icon("camera")}<span>{(photo.Contains("no-photo.svg") ? "Add a photo" : "Change photo")}</span></span>" +
+        $"<label class='picker {shape}'>{photo}<span class='pick'>{Icon("camera")}{(photo.Contains("no-photo.svg") ? "<span class='add'>Add a photo</span>" : "")}<span>Change photo</span></span>" +
         $"<input type='file' name='photo' accept='image/*' data-width='{width}' data-height='{height}'></label>";
 
     // Saves the photo of a form, if one was chosen: for a product, or for the store when product is null.

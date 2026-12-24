@@ -17,13 +17,11 @@ Active	نشط
 Active address	العنوان النشط
 Active address changed.	تم تغيير العنوان النشط.
 Active businesses	المتاجر النشطة
-Active deliveries	التوصيلات الجارية
 Active vouchers	القسائم الفعّالة
 Add a card	إضافة بطاقة
 Add a product	إضافة منتج
 Add address	إضافة عنوان
 Add an address	إضافة عنوان
-Add phone (11 digits)	إضافة رقم هاتف (11 رقمًا)
 Add product	إضافة المنتج
 Add to cart	أضف إلى السلة
 Address added and made active.	تمت إضافة العنوان وتفعيله.
@@ -41,12 +39,10 @@ Assign or move a Zone Admin	تعيين أو نقل مسؤول منطقة
 Assign zone	تعيين المنطقة
 Assigned	تم تعيين مندوب
 Availability	الإتاحة
-Availability updated.	تم تحديث الإتاحة.
 Available	متاح
 Available riders	المندوبون المتاحون
 Average order (EGP)	متوسط الطلب (ج.م)
 Average rating	متوسط التقييم
-Average tracked minutes	متوسط الدقائق المسجّلة
 Avg. delivery minutes	متوسط دقائق التوصيل
 Avg. minutes (all time)	متوسط الدقائق (كل الوقت)
 Back to browse	العودة للتصفح
@@ -59,19 +55,14 @@ Brand	النوع
 Browse	تصفّح
 Browse stores	تصفّح المتاجر
 Business	المتجر
-Business application	طلب تسجيل المتجر
 Business approved.	تمت الموافقة على المتجر.
-Business performance	أداء المتجر
-Business phones	أرقام هاتف المتجر
 Business profiles	ملفات المتاجر
 Business profiles, customer access and delivery zones	ملفات المتاجر وصلاحيات العملاء ومناطق التوصيل
 Business rating	تقييم المتجر
 Business ratings	تقييمات المتاجر
 Business reinstated.	تمت إعادة تفعيل المتجر.
 Business rejected.	تم رفض المتجر.
-Business submitted for approval.	تم إرسال المتجر للمراجعة.
 Business suspended.	تم إيقاف المتجر.
-Business type	نوع المتجر
 Business website	موقع المتجر
 Cancel order	إلغاء الطلب
 Cancelled	ملغي
@@ -110,7 +101,6 @@ Choose valid dates with the start on or before the end.	اختر تواريخ ص
 Choose where your next order goes.	اختر عنوان طلبك القادم.
 Closed	مغلق
 Closing	الإغلاق
-Closing hour	ساعة الإغلاق
 Code	الكود
 Commission (EGP)	العمولة (ج.م)
 Commission for selected day	العمولة لليوم المختار
@@ -127,15 +117,12 @@ Create admin	إنشاء مسؤول
 Create an account	إنشاء حساب
 Create an admin	إنشاء مسؤول
 Create zone	إنشاء المنطقة
-Cuisine type (restaurant)	نوع المطبخ (للمطاعم)
 Current password	كلمة المرور الحالية
-Daily earnings	الأرباح اليومية
 Daily revenue	الإيرادات اليومية
 Dashboard	لوحة التحكم
 Database connection required	مطلوب اتصال بقاعدة البيانات
 Date of birth	تاريخ الميلاد
 Dawra keeps only the brand and last four digits of a card, never the full number.	دورة تحتفظ بنوع البطاقة وآخر أربعة أرقام فقط، ولا تحفظ الرقم الكامل أبدًا.
-Deactivate	إيقاف
 Delete	حذف
 Delete this address?	حذف هذا العنوان؟
 Delivered	تم التوصيل
@@ -145,30 +132,24 @@ Delivering to 	التوصيل إلى
 Delivery	التوصيل
 Delivery address	عنوان التوصيل
 Delivery area	منطقة التوصيل
-Delivery earnings	أرباح التوصيل
 Delivery fee (EGP)	رسوم التوصيل (ج.م)
 Delivery fee updated.	تم تحديث رسوم التوصيل.
 Delivery fees (EGP)	رسوم التوصيل (ج.م)
-Delivery history	سجل التوصيلات
 Delivery status updated.	تم تحديث حالة التوصيل.
 Delivery zone	منطقة التوصيل
 Delivery zones	مناطق التوصيل
 Description	الوصف
 Details	التفاصيل
 Discount amount	قيمة الخصم
-Discount amount (EGP). Enter 0 to remove it.	قيمة الخصم (ج.م). أدخل 0 لإلغائه.
 Discount type	نوع الخصم
 Earned today	أرباح اليوم
-Earnings, completed deliveries and customer ratings	الأرباح والتوصيلات المكتملة وتقييمات العملاء
 Email	البريد الإلكتروني
-Enabled	مفعّل
 Enter a quantity between 1 and 10.	أدخل كمية من 1 إلى 10.
 Enter a whole number of units, zero or more.	أدخل عددًا صحيحًا من الوحدات، صفر أو أكثر.
 Enter a zone name and a delivery fee of 0 or more.	أدخل اسم المنطقة ورسوم توصيل 0 أو أكثر.
 Enter your details to register.	أدخل بياناتك للتسجيل.
 Enter your username and password.	أدخل اسم المستخدم وكلمة المرور.
 Expected	المتوقع
-Expected delivery minutes	دقائق التوصيل المتوقعة
 Expiration date	تاريخ الانتهاء
 Expires	ينتهي
 Expiry	الانتهاء
@@ -180,15 +161,10 @@ Feedback submitted. Thank you.	تم إرسال تقييمك. شكرًا لك.
 Find an account by name or username.	ابحث عن حساب بالاسم أو اسم المستخدم.
 First name	الاسم الأول
 Fixed amount	مبلغ ثابت
-Food category (restaurant)	فئة الطعام (للمطاعم)
 From	من
-Go available	ابدأ استقبال الطلبات
-Go unavailable	أوقف استقبال الطلبات
-Gross product sales	إجمالي مبيعات المنتجات
 Gross sales (EGP)	إجمالي المبيعات (ج.م)
 Headline	عنوان التقييم
 History & earnings	السجل والأرباح
-History and earnings	السجل والأرباح
 Invalid dates	تواريخ غير صحيحة
 Invalid filters	فلاتر غير صحيحة
 Invalid password length.	طول كلمة المرور غير صحيح.
@@ -203,19 +179,15 @@ Leave feedback	اكتب تقييمك
 License number	رقم الرخصة
 Lift a blacklist	رفع حظر
 Lift blacklist	رفع الحظر
-Listed	معروض
 Live order queue	الطلبات المباشرة
 Local delivery marketplace	منصة توصيل محلية
 Log in	تسجيل الدخول
 Log out	تسجيل الخروج
 Low ratings today	تقييمات منخفضة اليوم
-Low stock	مخزون منخفض
 Make active	اجعله نشطًا
 Manage	إدارة
 Manage addresses	إدارة العناوين
-Manage business	إدارة المتجر
 Manage customer access	إدارة صلاحيات العملاء
-Manage inventory	إدارة المخزون
 Manage marketplace	إدارة المنصة
 Manage saved cards	إدارة البطاقات المحفوظة
 Managing 	إدارة 
@@ -227,18 +199,14 @@ Middle name	الاسم الأوسط
 Minutes	الدقائق
 Minutes since checkout	دقائق منذ الطلب
 My area	منطقتي
-My business	متجري
 My cards	بطاقاتي
 My cart	سلتي
 My orders	طلباتي
-My performance	أدائي
 Name	الاسم
 New	جديد
 New address	عنوان جديد
 New fee (EGP)	الرسوم الجديدة (ج.م)
 New password	كلمة المرور الجديدة
-Next: deliver to the customer	التالي: التوصيل للعميل
-Next: pick up from the business	التالي: الاستلام من المتجر
 No	لا
 No active orders	لا توجد طلبات جارية
 No card	بدون بطاقة
@@ -262,7 +230,6 @@ Only the admin who set this blacklist can lift it.	المسؤول الذي فر�
 Open	مفتوح
 Open 24 hours	مفتوح 24 ساعة
 Opening	الفتح
-Opening hour	ساعة الفتح
 Operations	العمليات
 Order	الطلب
 Order accepted. A rider picks it up as soon as one is free.	تم قبول الطلب. أول مندوب متاح هيستلمه.
@@ -288,7 +255,6 @@ Payment method	طريقة الدفع
 Pending	قيد المراجعة
 Percentage	نسبة مئوية
 Pharmacy	صيدلية
-Pharmacy type (pharmacy)	نوع الصيدلية (للصيدليات)
 Phone	الهاتف
 Phone (11 digits)	الهاتف (11 رقمًا)
 Phone number removed.	تم حذف رقم الهاتف.
@@ -302,9 +268,6 @@ Price (EGP)	السعر (ج.م)
 Product	المنتج
 Product added to your cart.	تمت إضافة المنتج للسلة.
 Product removed.	تم حذف المنتج.
-Product sales	مبيعات المنتجات
-Products (EGP)	المنتجات (ج.م)
-Products at 5 units or less	منتجات بها 5 وحدات أو أقل
 Promo code	كود الخصم
 Quantity	الكمية
 Quantity of 	كمية 
@@ -312,14 +275,9 @@ Quantity updated.	تم تحديث الكمية.
 Rank	الترتيب
 Rate rider	قيّم المندوب
 Ratings	التقييمات
-Reactivate	إعادة تفعيل
 Reason	السبب
 Recorded	مسجّل
 Register	تسجيل
-Register a business to see its performance.	سجّل متجرًا لتشاهد أداءه.
-Register business	تسجيل المتجر
-Register my business	سجّل متجري
-Register your business and manage its products.	سجّل متجرك وأدر منتجاته.
 Register your business first.	سجّل متجرك أولًا.
 Reinstate a business	إعادة تفعيل متجر
 Reinstate business	إعادة تفعيل المتجر
@@ -337,14 +295,11 @@ Restaurant	مطعم
 Revenue (EGP)	الإيرادات (ج.م)
 Revenue day	يوم الإيرادات
 Review order	مراجعة الطلب
-Review your business status and product catalog.	راجع حالة متجرك وقائمة منتجاتك.
 Review your items and choose how to pay.	راجع منتجاتك واختر طريقة الدفع.
 Review your order	راجع طلبك
 Role	الدور
-Sales reports	تقارير المبيعات
 Save card	حفظ البطاقة
 Save changes	حفظ التغييرات
-Save discount	حفظ الخصم
 Save product	حفظ المنتج
 Saved	محفوظ
 Saved addresses	العناوين المحفوظة
@@ -352,7 +307,6 @@ Saved card	البطاقة المحفوظة
 Saved cards	البطاقات المحفوظة
 Search	بحث
 See saved products and recommendations from your order history.	شاهد منتجاتك المحفوظة واقتراحات من طلباتك السابقة.
-Selling price (EGP)	سعر البيع (ج.م)
 Set a delivery address	حدد عنوان التوصيل
 Shortest delivery estimate	أسرع توصيل
 Sold out	نفد
@@ -363,11 +317,8 @@ Stage	المرحلة
 Status	الحالة
 Stock changed while you were editing. Check the current count and try again.	تغيّر المخزون أثناء التعديل. راجع العدد الحالي وحاول مرة أخرى.
 Stock changed. Remove the affected item and choose a smaller quantity.	تغيّر المخزون. احذف المنتج المتأثر واختر كمية أقل.
-Stock overview	نظرة على المخزون
 Store	المتجر
 Store accepted	المتجر قبل الطلب
-Store orders	طلبات المتجر
-Submit for approval	إرسال للمراجعة
 Super Admin	مسؤول عام
 Suspend a business	إيقاف متجر
 Suspend business	إيقاف المتجر
@@ -422,12 +373,9 @@ Try a shorter name or choose a product category.	جرّب اسمًا أقصر أ
 Type	النوع
 Unit	الوحدة
 Units in stock	الوحدات في المخزون
-Units left	الوحدات المتبقية
 Units sold	الوحدات المباعة
 Update	تحديث
-Update business	تحديث المتجر
 Update fee	تحديث الرسوم
-Update stock	تحديث المخزون
 Use 12 to 128 characters. You stay signed in here and are signed out everywhere else.	استخدم من 12 إلى 128 حرفًا. ستبقى مسجّلًا هنا وسيتم تسجيل خروجك من أي جهاز آخر.
 User directory	دليل المستخدمين
 Username	اسم المستخدم
@@ -465,7 +413,6 @@ Your cart changed after you reviewed it. Check the new total and place the order
 Your cart is empty	سلتك فاضية
 Your cart is empty. Add products before checking out.	سلتك فاضية. أضف منتجات قبل إتمام الطلب.
 Your current password is wrong.	كلمة المرور الحالية غير صحيحة.
-Your earnings (EGP)	أرباحك (ج.م)
 Zone	المنطقة
 Zone Admin	مسؤول منطقة
 Zone Admin assigned.	تم تعيين مسؤول المنطقة.
@@ -603,11 +550,7 @@ Blacklist this customer? They will lose access and pending orders may be cancell
 On this page	في هذه الصفحة
 Reject this application? The partner can apply again.	رفض هذا الطلب؟ يمكن للشريك التقديم مرة أخرى.
 Suspend this business? It will stop taking orders and pending order parts may be cancelled.	إيقاف هذا المتجر؟ سيتوقف عن استقبال الطلبات وقد تُلغى أجزاء الطلبات المعلقة.
-A business keeps at least one phone number. Leave Website empty and save to remove it.	يحتفظ المتجر برقم هاتف واحد على الأقل. اترك الموقع فارغًا واحفظ لحذفه.
 Blacklisted	محظور
-Customer feedback · all time	آراء العملاء · كل الوقت
-Customer ratings · all time	تقييمات العملاء · كل الوقت
-Delivered sales · all time	المبيعات المُسلّمة · كل الوقت
 EGP	ج.م
 Filter businesses	تصفية المتاجر
 Find users	ابحث عن مستخدمين
@@ -615,8 +558,6 @@ No records to show.	لا توجد بيانات للعرض.
 None	لا يوجد
 Pending business approvals	متاجر في انتظار الموافقة
 Platform health today	حالة المنصة اليوم
-Product details and promotion	تفاصيل المنتج والعروض
-Product revenue · excluding cancellations	إيرادات المنتجات · بدون الملغي
 Rider performance · all time	أداء المندوبين · كل الوقت
 Update reports	تحديث التقارير
 Zone comparison · order metrics for selected period	مقارنة المناطق · مؤشرات الطلبات للفترة المختارة
@@ -627,11 +568,9 @@ Card 	بطاقة
 Check the voucher: choose a customer, enter a promo code and an amount above 0 (a percentage must be between 1 and 100), and pick an expiry date that is not in the past.	راجع القسيمة: اختر عميلًا وأدخل كود خصم ومبلغًا أكبر من 0 (النسبة من 1 إلى 100) وتاريخ انتهاء لم يمر.
 Check the admin details: every field except the middle name is required, the phone must be 11 digits, and a Zone Admin needs a zone while a Super Admin has none.	راجع بيانات المسؤول: كل الحقول مطلوبة ما عدا الاسم الأوسط، والهاتف 11 رقمًا، ومسؤول المنطقة يحتاج منطقة بينما المسؤول العام بدون منطقة.
 Check the application: name, zone, hours, expected delivery minutes and the type details (cuisine and food category, or pharmacy type) are required, and a phone must be 11 digits.	راجع الطلب: الاسم والمنطقة والمواعيد ودقائق التوصيل المتوقعة وتفاصيل النوع (المطبخ وفئة الطعام أو نوع الصيدلية) مطلوبة، والهاتف 11 رقمًا.
-Enter a name, a category and a price above 0. If the product has a discount, the price must be at least twice the discount.	أدخل الاسم والفئة وسعرًا أكبر من 0. لو للمنتج خصم، لازم السعر يكون ضعف الخصم على الأقل.
 The discount must be between 0 and 50% of the price. Enter a smaller amount.	لازم الخصم يكون بين 0 و50% من السعر. أدخل مبلغًا أقل.
 Something in your cart changed: a product or business is unavailable, a business is closed now, the voucher was used, or your active address changed. Review the cart and try again.	تغيّر شيء في سلتك: منتج أو متجر غير متاح، أو متجر مغلق الآن، أو القسيمة مستخدمة، أو تغيّر عنوانك النشط. راجع السلة وحاول مرة أخرى.
 The payment cannot be made. Choose a saved card that has not expired, pay Cash, or make sure your wallet balance covers the total.	تعذّر الدفع. اختر بطاقة محفوظة غير منتهية، أو ادفع كاش، أو تأكد أن رصيد محفظتك يغطي الإجمالي.
-Kitchen board	لوحة المطبخ
 New	جديد
 Preparing	قيد التحضير
 Rider coming	المندوب قادم
@@ -640,10 +579,7 @@ Accept to start preparing.	اقبل الطلب لتبدأ التحضير.
 Waiting for a free rider.	في انتظار مندوب متاح.
 Have it ready at the counter.	جهّزه على الكاونتر.
 The rider has it.	الطلب مع المندوب.
-Nothing here.	لا يوجد شيء هنا.
 Store	المتجر
-You're online. New deliveries appear here by themselves.	أنت متصل. ستظهر التوصيلات الجديدة هنا تلقائيًا.
-Go available to receive deliveries.	ابدأ استقبال الطلبات لتصلك التوصيلات.
 Zone health	حالة المناطق
 Zone health map	خريطة حالة المناطق
 Circle size shows open orders. Teal: riders cover the zone. Amber: orders are waiting for riders. Red: no rider online.	حجم الدائرة يوضح الطلبات المفتوحة. الأخضر المائي: المندوبون مغطين المنطقة. الكهرماني: طلبات في انتظار مندوب. الأحمر: لا يوجد مندوب متصل.
@@ -665,7 +601,6 @@ Products	المنتجات
 Refunded	المبلغ المسترد
 The voucher you used is back in your account, unless it has expired since.	رجعت القسيمة التي استخدمتها إلى حسابك، إلا إذا انتهت صلاحيتها.
 Added to your cart.	تمت الإضافة إلى سلتك.
-Products with units in stock appear in your store straight away.	المنتجات المتوفر منها وحدات تظهر في متجرك فورًا.
 Rider rating	تقييم المندوب
 No reviews yet.	لا توجد تقييمات بعد.
 Running late, it should arrive any minute	متأخر قليلًا، سيصل في أي لحظة
@@ -705,14 +640,11 @@ If you cancel, you get back	إذا ألغيت الطلب، تسترد
 Add your first address to see stores in your area.	أضف أول عنوان لك لترى المتاجر في منطقتك.
 Choose an address to see which businesses can deliver to you.	اختر عنوانًا لترى المتاجر التي توصّل إليك.
 No activity during these dates.	لا يوجد نشاط في هذه الفترة.
-No business registered	لا يوجد متجر مسجّل
-Register your business to start selling. An admin reviews it before it goes live.	سجّل متجرك لتبدأ البيع. يراجعه أحد المسؤولين قبل ظهوره.
 No saved products yet.	لا توجد منتجات محفوظة بعد.
 No unused vouchers.	لا توجد قسائم غير مستخدمة.
 Save a store from its menu to find it here.	احفظ متجرًا من صفحته لتجده هنا.
 Try another name, area, or category.	جرّب اسمًا أو منطقة أو فئة أخرى.
 Your first order will appear here.	سيظهر طلبك الأول هنا.
-your next address	عنوانك القادم
 # The food-first pages
 Your neighborhood, delivered.	كل ما في حيّك، لحد بابك.
 Restaurants on Dawra	مطاعم على دورة
@@ -817,9 +749,6 @@ Average order	متوسط الطلب
 Sales by day	المبيعات حسب اليوم
 Sales by week	المبيعات حسب الأسبوع
 Sales by month	المبيعات حسب الشهر
-Earnings by day	الأرباح حسب اليوم
-Earnings by week	الأرباح حسب الأسبوع
-Earnings by month	الأرباح حسب الشهر
 Nothing in these days yet.	لا يوجد شيء في هذه الأيام بعد.
 Best sellers	الأكثر مبيعًا
 Nothing was sold in these days.	لم يُبَع شيء في هذه الأيام.
@@ -833,3 +762,6 @@ No trips in these days.	لا توجد رحلات في هذه الأيام.
 The other details are saved, but not the photo. Choose a JPG photo smaller than 3 MB.	تم حفظ باقي البيانات ما عدا الصورة. اختر صورة JPG أصغر من 3 ميجابايت.
 Your business is suspended, so its photos cannot be changed until an admin reinstates it.	متجرك موقوف، فلا يمكن تغيير صوره حتى يعيد المسؤول تفعيله.
 Enter a name, a menu section and a price above 0. If the product has a discount, the price must be at least twice the discount.	أدخل الاسم وقسم القائمة وسعرًا أكبر من 0. إذا كان للمنتج خصم، يجب ألا يقل السعر عن ضعف الخصم.
+Earnings by day	الأرباح حسب اليوم
+Earnings by week	الأرباح حسب الأسبوع
+Earnings by month	الأرباح حسب الشهر
