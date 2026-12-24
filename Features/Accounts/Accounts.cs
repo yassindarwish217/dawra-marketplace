@@ -56,7 +56,7 @@ public static class Accounts
                 $"<p>{descriptions[role]}</p><div class='actions'>" + Link($"/login/{slug}{back}", "Log in") +
                 (role == "Admin" ? "" : Link($"/register/{slug}", "Register", "text-link")) + "</div></article>";
         }));
-        string[] plates = ["koshary", "margherita", "salmon-roll", "mixed-grill", "rice-pudding"];
+        string[] plates = ["koshary", "margherita-pizza", "salmon-roll", "mixed-grill", "rice-pudding"];
         return html.Page(context, "Local delivery marketplace", $"""
             <section class='hero' aria-labelledby='hero-title'>
               <div class='hero-copy'>
@@ -94,7 +94,7 @@ public static class Accounts
                 WHERE place <= 2 ORDER BY is_open DESC, place, zone_name
                 """, context.RequestAborted);
             if (stores.Count == 0) return "";
-            return "<section aria-labelledby='stores-title'><h2 id='stores-title'>Restaurants on Dawra</h2><div class='stores'>" +
+            return "<section aria-labelledby='stores-title'><h2 id='stores-title'>Restaurants on Dawra</h2><div class='stores front'>" +
                 string.Concat(stores.Select(store => Shop.StoreCard(context, store,
                     "/login/customer?returnUrl=" + Uri.EscapeDataString($"/shop/business/{store.Number("business_id")}"), null))) + "</div></section>";
         }

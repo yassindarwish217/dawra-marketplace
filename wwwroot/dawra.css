@@ -157,6 +157,7 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; margin:
 .results-title span { color: var(--muted); white-space: nowrap; }
 .stores { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 30px 24px; }
 h2 + .stores { margin-top: 18px; }
+.stores.front { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .store-card a { display: grid; text-decoration: none; }
 .cover { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 20px; }
 .store-card .wide { transition: transform .35s ease; }
@@ -454,7 +455,8 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (min-width: 820px) {
   [data-page$='/manage'] main > .panel > form:has(label), .panel[method='get'] { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: end; }
 }
-@media (max-width: 1000px) { .kitchen-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .kitchen-board, .stores.front { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .stores.front { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width: 760px) {
   :root { --edge: 16px; --bar: calc(62px + env(safe-area-inset-bottom)); }

@@ -61,6 +61,7 @@ public static partial class Localizer
         (new(@"^One less (.+)$"), m => $"قلّل {m.Groups[1].Value}"),
         (new(@"^One more (.+)$"), m => $"زوّد {m.Groups[1].Value}"),
         (new(@"^Add (.+) to cart$"), m => $"أضف {m.Groups[1].Value} إلى السلة"),
+        (new(@"^Closed, opens at (\d\d:\d\d)$"), m => $"مغلق، يفتح الساعة {m.Groups[1].Value}"),
         (new(@"^Remove (.+) from this business\?$"), m => $"حذف {m.Groups[1].Value} من المتجر؟"),
         (new(@"^Remove phone (.+)$"), m => $"حذف الرقم {m.Groups[1].Value}"),
         (new(@"^Remove (.+)$"), m => $"حذف {m.Groups[1].Value}"),

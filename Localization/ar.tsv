@@ -32,7 +32,6 @@ Address updated.	تم تحديث العنوان.
 Addresses	العناوين
 All	الكل
 All areas	كل المناطق
-All categories	كل الفئات
 All order totals reconcile.	كل إجماليات الطلبات مطابقة.
 All orders	كل الطلبات
 Amount	المبلغ
@@ -45,7 +44,6 @@ Availability	الإتاحة
 Availability updated.	تم تحديث الإتاحة.
 Available	متاح
 Available riders	المندوبون المتاحون
-Available vouchers	القسائم المتاحة
 Average order (EGP)	متوسط الطلب (ج.م)
 Average rating	متوسط التقييم
 Average tracked minutes	متوسط الدقائق المسجّلة
@@ -53,7 +51,6 @@ Avg. delivery minutes	متوسط دقائق التوصيل
 Avg. minutes (all time)	متوسط الدقائق (كل الوقت)
 Awaiting acceptance	في انتظار قبول المتجر
 Back to browse	العودة للتصفح
-Back to orders	العودة للطلبات
 Back to start	العودة للبداية
 Blacklist a customer	حظر عميل
 Blacklist customer	حظر العميل
@@ -61,7 +58,6 @@ Blacklist lifted.	تم رفع الحظر.
 Blacklists you set	الحظر الذي فرضته
 Brand	النوع
 Browse	تصفّح
-Browse businesses	تصفّح المتاجر
 Browse stores	تصفّح المتاجر
 Business	المتجر
 Business application	طلب تسجيل المتجر
@@ -183,13 +179,11 @@ Favorites updated.	تم تحديث المفضلة.
 Feedback	التقييم
 Feedback submitted. Thank you.	تم إرسال تقييمك. شكرًا لك.
 Find an account by name or username.	ابحث عن حساب بالاسم أو اسم المستخدم.
-Find products	ابحث عن منتجات
 First name	الاسم الأول
 Fixed amount	مبلغ ثابت
 Food category (restaurant)	فئة الطعام (للمطاعم)
 From	من
 Go available	ابدأ استقبال الطلبات
-Go available, manage deliveries, and track your earnings.	ابدأ استقبال الطلبات وتابع توصيلاتك وأرباحك.
 Go unavailable	أوقف استقبال الطلبات
 Gross product sales	إجمالي مبيعات المنتجات
 Gross sales (EGP)	إجمالي المبيعات (ج.م)
@@ -211,7 +205,6 @@ Leave feedback	اكتب تقييمك
 License number	رقم الرخصة
 Lift a blacklist	رفع حظر
 Lift blacklist	رفع الحظر
-List your business, run your catalog, and see what’s selling.	سجّل متجرك وأدر منتجاتك وتابع الأكثر مبيعًا.
 Listed	معروض
 Live order queue	الطلبات المباشرة
 Local delivery marketplace	منصة توصيل محلية
@@ -281,7 +274,6 @@ Order parts	أجزاء الطلب
 Order placed.	تم إرسال طلبك.
 Order summary	ملخص الطلب
 Order total	إجمالي الطلب
-Order tracking	تتبع الطلب
 Orders	الطلبات
 Orders by zone	الطلبات حسب المنطقة
 Orders today	طلبات اليوم
@@ -311,7 +303,6 @@ Platform reports	تقارير المنصة
 Price (EGP)	السعر (ج.م)
 Product	المنتج
 Product added to your cart.	تمت إضافة المنتج للسلة.
-Product category	فئة المنتج
 Product removed.	تم حذف المنتج.
 Product sales	مبيعات المنتجات
 Products (EGP)	المنتجات (ج.م)
@@ -337,7 +328,6 @@ Reinstate business	إعادة تفعيل المتجر
 Reject	رفض
 Rejected	مرفوض
 Remove	حذف
-Remove favorite	إزالة من المفضلة
 Remove item	حذف المنتج
 Reorder	اطلب مرة أخرى
 Repeat new password	أعد كتابة كلمة المرور الجديدة
@@ -348,7 +338,6 @@ Reset filters	مسح الفلاتر
 Restaurant	مطعم
 Revenue (EGP)	الإيرادات (ج.م)
 Revenue day	يوم الإيرادات
-Review businesses, manage zones, and monitor marketplace activity.	راجع المتاجر وأدر المناطق وتابع نشاط المنصة.
 Review order	مراجعة الطلب
 Review your business status and product catalog.	راجع حالة متجرك وقائمة منتجاتك.
 Review your items and choose how to pay.	راجع منتجاتك واختر طريقة الدفع.
@@ -364,11 +353,9 @@ Saved addresses	العناوين المحفوظة
 Saved card	البطاقة المحفوظة
 Saved cards	البطاقات المحفوظة
 Search	بحث
-Search stores and products	ابحث عن متاجر ومنتجات
 See saved products and recommendations from your order history.	شاهد منتجاتك المحفوظة واقتراحات من طلباتك السابقة.
 Selling price (EGP)	سعر البيع (ج.م)
 Set a delivery address	حدد عنوان التوصيل
-Shop nearby restaurants and pharmacies. Follow your order to the door.	اطلب من المطاعم والصيدليات القريبة وتابع طلبك لحد الباب.
 Shortest delivery estimate	أسرع توصيل
 Sold out	نفد
 Some details are invalid. Check the form and try again.	بعض البيانات غير صحيحة. راجع النموذج وحاول مرة أخرى.
@@ -447,8 +434,6 @@ Use 12 to 128 characters. You stay signed in here and are signed out everywhere 
 User directory	دليل المستخدمين
 Username	اسم المستخدم
 Vehicle type	نوع المركبة
-View order	عرض الطلب
-View store	عرض المتجر
 Voucher	قسيمة
 Voucher issued.	تم إصدار القسيمة.
 Waiting for a rider	في انتظار مندوب
@@ -527,7 +512,6 @@ My workspace	مساحة عملي
 Home	الرئيسية
 Admin activity · latest 25	نشاط المسؤولين · آخر 25
 Action	الإجراء
-Local delivery · Cairo	توصيل محلي · القاهرة
 Your neighborhood,	حيّك كله،
 delivered.	لحد بابك.
 From hot koshary to pharmacy essentials, get what you need from stores around the corner.	من الكشري السخن لاحتياجات الصيدلية، اطلب اللي محتاجه من المحلات اللي جنبك.
@@ -560,6 +544,36 @@ Sandwiches	ساندويتشات
 Soups	شوربة
 Sushi	سوشي
 Vitamins	فيتامينات
+# Kinds of kitchen and food
+Bakery	مخبوزات
+Bowls	أطباق صحية
+Breakfast	فطار
+Burgers	برجر
+Chicken	فراخ
+Curry	كاري
+Drinks	مشروبات
+Feteer	فطير
+Foul	فول
+Noodles	نودلز
+Pasta	مكرونة
+Rice	أرز
+Salads	سلطات
+Seafood	مأكولات بحرية
+Shawarma	شاورما
+Sides	أطباق جانبية
+Starters	مقبلات
+Taameya	طعمية
+American	أمريكي
+Cafe	كافيه
+Chinese	صيني
+Egyptian	مصري
+Fast Food	أكل سريع
+Grills	مشويات
+Healthy	أكل صحي
+Indian	هندي
+Italian	إيطالي
+Japanese	ياباني
+Syrian	سوري
 # More interface text
 In Progress	جاري التنفيذ
 Recent orders	أحدث الطلبات
@@ -574,14 +588,12 @@ Customer registration	تسجيل عميل
 Partner registration	تسجيل شريك
 Select an option	اختر
 Apply filters	تطبيق الفلاتر
-Area, availability & sorting	المنطقة والإتاحة والترتيب
 Delivering to	التوصيل إلى
 Offers only	العروض فقط
 Open now	مفتوح الآن
 What’s nearby?	إيه اللي قريب منك؟
 Delivering here	التوصيل هنا
 Edit address	تعديل العنوان
-Available products	المنتجات المتاحة
 Customer reviews	تقييمات العملاء
 ← All stores	→ كل المتاجر
 16-digit card number	رقم البطاقة (16 رقمًا)
@@ -589,8 +601,6 @@ Recommended products	منتجات مقترحة
 Saved products	المنتجات المحفوظة
 Saved stores	المتاجر المحفوظة
 Order history filters	فلاتر سجل الطلبات
-♡ Save product	♡ احفظ المنتج
-♥ Saved	♥ محفوظ
 New	جديد
 Card	بطاقة
 Visa	فيزا
@@ -599,7 +609,6 @@ Blacklist this customer? They will lose access and pending orders may be cancell
 On this page	في هذه الصفحة
 Reject this application? The partner can apply again.	رفض هذا الطلب؟ يمكن للشريك التقديم مرة أخرى.
 Suspend this business? It will stop taking orders and pending order parts may be cancelled.	إيقاف هذا المتجر؟ سيتوقف عن استقبال الطلبات وقد تُلغى أجزاء الطلبات المعلقة.
-Try pizza or Nile Kitchen	جرّب بيتزا أو اسم متجر
 A business keeps at least one phone number. Leave Website empty and save to remove it.	يحتفظ المتجر برقم هاتف واحد على الأقل. اترك الموقع فارغًا واحفظ لحذفه.
 Blacklisted	محظور
 Customer feedback · all time	آراء العملاء · كل الوقت
@@ -608,8 +617,6 @@ Delivered sales · all time	المبيعات المُسلّمة · كل الوق
 EGP	ج.م
 Filter businesses	تصفية المتاجر
 Find users	ابحث عن مستخدمين
-Incoming orders	الطلبات الواردة
-No orders waiting for acceptance.	لا توجد طلبات في انتظار القبول.
 No records to show.	لا توجد بيانات للعرض.
 None	لا يوجد
 Pending business approvals	متاجر في انتظار الموافقة
@@ -617,7 +624,6 @@ Platform health today	حالة المنصة اليوم
 Product details and promotion	تفاصيل المنتج والعروض
 Product revenue · excluding cancellations	إيرادات المنتجات · بدون الملغي
 Rider performance · all time	أداء المندوبين · كل الوقت
-Set the stock count after creating a product to list it in the store.	حدّد المخزون بعد إنشاء المنتج ليظهر في المتجر.
 Update reports	تحديث التقارير
 Zone comparison · order metrics for selected period	مقارنة المناطق · مؤشرات الطلبات للفترة المختارة
 Rider 	المندوب 
@@ -667,7 +673,6 @@ The voucher you used is back in your account, unless it has expired since.	رج�
 Added to your cart.	تمت الإضافة إلى سلتك.
 Products with units in stock appear in your store straight away.	المنتجات المتوفر منها وحدات تظهر في متجرك فورًا.
 Rider rating	تقييم المندوب
-♡ Save business	♡ احفظ المتجر
 No reviews yet.	لا توجد تقييمات بعد.
 Running late, it should arrive any minute	متأخر قليلًا، سيصل في أي لحظة
 Back to cart	العودة إلى السلة
@@ -684,7 +689,6 @@ Please wait a minute	انتظر دقيقة من فضلك
 You tried this many times in a short while. Wait a minute, then try again.	حاولت مرات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.
 We couldn’t read that request	لم نتمكن من قراءة هذا الطلب
 Go back to your workspace and open the page again.	ارجع إلى صفحتك وافتحها مرة أخرى.
-Account access	صلاحية الحساب
 This page belongs to another role	هذه الصفحة تخص دورًا آخر
 Return to your own workspace to continue.	ارجع إلى صفحتك للمتابعة.
 This form has expired	انتهت صلاحية هذا النموذج
@@ -715,3 +719,30 @@ Save a store from its menu to find it here.	احفظ متجرًا من صفحت�
 Try another name, area, or category.	جرّب اسمًا أو منطقة أو فئة أخرى.
 Your first order will appear here.	سيظهر طلبك الأول هنا.
 your next address	عنوانك القادم
+# The food-first pages
+Your neighborhood, delivered.	كل ما في حيّك، لحد بابك.
+Restaurants on Dawra	مطاعم على دورة
+Sell your menu and follow your kitchen.	بيع منتجاتك وتابع مطبخك.
+Deliver nearby and see your earnings.	وصّل طلبات قريبة وتابع أرباحك.
+Run the areas, stores and reports.	إدارة المناطق والمتاجر والتقارير.
+Search for a dish or a restaurant	ابحث عن أكلة أو مطعم
+Search stores and dishes	ابحث في المتاجر والأطباق
+Kinds of food	أنواع الأكل
+Filters	الفلاتر
+Change	تغيير
+Show all stores	عرض كل المتاجر
+Choose a restaurant and add what you like.	اختر مطعمًا وأضف ما يعجبك.
+View cart	عرض السلة
+Save	حفظ
+Add to favorites	أضف إلى المفضلة
+Remove from favorites	إزالة من المفضلة
+Menu sections	أقسام القائمة
+Account menu	قائمة الحساب
+Area	المنطقة
+No products available right now.	لا توجد منتجات متاحة الآن.
+There are no businesses waiting for your review.	لا توجد متاجر في انتظار مراجعتك.
+No phone numbers yet.	لا توجد أرقام هواتف بعد.
+Admin account created.	تم إنشاء حساب المسؤول.
+Customer blacklisted.	تم حظر العميل.
+None · Super Admin	بدون · مسؤول عام
+The available items of that order were copied into a new cart for the address you chose, and it is now your active address. Review them before checking out.	نُسخت المنتجات المتاحة من هذا الطلب إلى سلة جديدة للعنوان الذي اخترته، وأصبح هو عنوانك النشط. راجعها قبل إتمام الطلب.
