@@ -11,15 +11,15 @@ A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**.
 | Role | Features |
 | --- | --- |
 | Customer | Tap a kind of food or search for a dish in English or Arabic, then filter by area, opening hours or offers. Add items in one tap from a store menu, see the cart count in the menu bar, save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
-| Partner | Orders move through four stops (New, Preparing, Rider coming and On the way) with timers and late-order warnings. The menu shows every dish as a plate with its stock and an on/off switch. Add photos, Arabic names, discounts and opening hours, and follow sales by day, best sellers and reviews. |
+| Partner | Orders move through four stops (New, Preparing, Rider coming and On the way) with timers and late-order warnings. Accept a new order, or reject it with a reason the customer can read. The menu shows every dish as a plate with its stock and an on/off switch. Add photos, Arabic names, discounts and opening hours, and follow sales by day, best sellers and reviews. |
 | Rider | A phone-first screen: one switch to go online, today's numbers and a job card per delivery with the store photo, the store-to-door route and the cash to collect. Deliveries arrive by themselves while online. Earnings are shown by day and by trip. |
 | Admin | A Cairo zone health map, business approvals, vouchers, customer access, an activity log of admin actions, and reports. Zone admins have a narrower scope than super admins. |
 
 ### How orders move
 
-1. Checkout never waits for a rider. Each store accepts its part, which then waits as *Preparing*.
+1. Checkout never waits for a rider. Each store accepts its part, which then waits as *Preparing*, or rejects it with a reason: a dish is sold out, the store is too busy, or it is closing. A sold-out dish leaves the menu.
 2. A rider is assigned as soon as one in the zone is free (at most three live deliveries each): when a store accepts, when a rider goes online, when a rider finishes a delivery, and every 15 seconds in the background.
-3. Parts no store accepts within 20 minutes are cancelled and refunded automatically. A cancelled part refunds its products and delivery minus its share of any voucher discount; when the whole order is cancelled, everything paid comes back and the voucher returns to the customer.
+3. Parts no store answers within 20 minutes are cancelled and refunded automatically. A cancelled or rejected part refunds its products and delivery minus its share of any voucher discount; when the whole order is cancelled, everything paid comes back and the voucher returns to the customer. Refunds go to the wallet; a cash order simply shows the lower amount to pay at the door.
 4. Every status change is recorded in `dbo.OrderEvent`; open pages refresh live through server-sent events.
 
 Change these in `appsettings.json`: `Orders:DispatchSeconds`, `Orders:AutoCancelMinutes` and `Orders:BackgroundWork` (not listed there by default, so the values above apply), `Database:AutoMigrate` and `Database:SeedDemoData`.
@@ -38,7 +38,7 @@ Captured from the current version with the demo data.
 
 | Partner orders | Partner menu | Partner reports |
 | --- | --- | --- |
-| ![Nile Kitchen with a new order waiting and the four stops of an order](docs/screenshots/partner.jpg) | ![The partner's menu with dish photos, stock and on/off switches](docs/screenshots/partner-menu.jpg) | ![Sales by day, best sellers and customer reviews](docs/screenshots/partner-reports.jpg) |
+| ![Nile Kitchen with a new order to accept or reject and the four stops of an order](docs/screenshots/partner.jpg) | ![The partner's menu with dish photos, stock and on/off switches](docs/screenshots/partner-menu.jpg) | ![Sales by day, best sellers and customer reviews](docs/screenshots/partner-reports.jpg) |
 
 | Arabic, dark theme | Admin, dark theme |
 | --- | --- |
@@ -115,7 +115,7 @@ flowchart LR
 
 ## Database design
 
-The [SQL schema](database/schema.sql) has 25 tables, and the [migrations](database/migrations) add three more for order events, the admin log and an app secret. This diagram focuses on the order path. Role tables extend Users, and each store belongs to a delivery zone.
+The [SQL schema](database/schema.sql) has 25 tables, and the [migrations](database/migrations) add four more for order events, the admin log, partner photos and an app secret. This diagram focuses on the order path. Role tables extend Users, and each store belongs to a delivery zone.
 
 ```mermaid
 erDiagram
@@ -152,7 +152,7 @@ ConnectionStrings__Marketplace="$DawraTestConnection" Database__SeedDemoData=tru
 dotnet test tests/Dawra.Tests.csproj -c Release
 ```
 
-[GitHub Actions](.github/workflows/build.yml) runs the same steps on Linux against SQL Server 2022 and builds the Docker image. [docs/BUG_CHECK.md](docs/BUG_CHECK.md) lists the bugs found in the last full check, how each was fixed, and what is still open.
+[GitHub Actions](.github/workflows/build.yml) runs the same steps on Linux against SQL Server 2022 and builds the Docker image. [docs/BUG_CHECK.md](docs/BUG_CHECK.md) lists the bugs found in the two full checks, how each was fixed, and what is still open.
 
 ## Demo boundaries
 

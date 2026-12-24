@@ -1,14 +1,14 @@
-# Dawra bug check, 22 December 2026
+# Dawra bug checks
 
-Every role was tested in Safari and every page was also tested by script, on separate `DawraQA_` databases. The demo database was not used.
+The whole project was checked twice, on 22 and 24 December 2026. The main steps were tested in Safari and every page was also tested by script, on separate `DawraQA_` databases. The demo database was not used.
 
-| | Result |
-| --- | --- |
-| Bugs found | 29 (3 high, 9 medium, 17 low) |
-| Bugs fixed | 29 |
-| Open points that need a decision or a new feature | 14, listed under [Still open](#still-open) |
-| Tests before the check | 72 of 72 passed |
-| Tests after the fixes | 98 of 98 passed |
+| | 22 December | 24 December |
+| --- | --- | --- |
+| Bugs found | 29 (3 high, 9 medium, 17 low) | 6 (1 medium, 5 low) |
+| Bugs fixed | 29 | 6 |
+| Tests after the fixes | 98 of 98 passed | 144 of 144 passed |
+
+Twelve points are still open because they need a decision or a new feature. They are listed under [Still open](#still-open).
 
 High means private data is exposed or people cannot use their account. Medium means a normal task fails. Low means a wrong text or a display problem.
 
@@ -69,14 +69,27 @@ High means private data is exposed or people cannot use their account. Medium me
 28. In the dark theme on a phone, **Remove from favorites** could not be read.
 29. Very long names made phone pages wider than the screen.
 
+## Second check, 24 December
+
+This check followed the new design, the photo upload and the new **Reject** button for partners.
+
+30. **Medium: some customers got an error page when many bought the same dish together.** Repeat: 50 customers place an order for the last 10 portions at the same moment.
+    Fixed: checkouts in one area take turns. 10 customers get the dish and 40 read that the stock changed. Tests: `CheckoutRushTests`.
+31. A cash order said "Refunded" for a cancelled part, although nobody had paid yet. It now shows what is still to pay in cash, and the rider sees the same amount. Test: `TheStoreRejectsAndTheCustomerReadsWhy`.
+32. A closed store stopped the order only after **Place order**, without saying which store it was. The cart now names it before the review. Test: `AClosedStoreIsNamedInTheCartBeforeTheReview`.
+33. The product form and the new business form lost everything after one mistake. They now keep what was typed. Tests: `ABadPhotoOrDiscountIsExplained`, `ABusinessApplicationKeepsWhatWasTyped`.
+34. Partner and rider reports showed an error page for a period of thousands of years. Test: `APeriodOfManyYearsStartsAtTheFirstSale`.
+35. The average order in the admin zone report counted parts that were cancelled.
+
 Bugs without a named test were checked by hand in the app or by script after the fix.
 
 ## Checked and working
 
+- **Rejecting:** only the store itself can reject, and only while its part is new. Rejecting and cancelling at the same moment refunds once. With a voucher over two stores, the customer and the rider see the same amount left to pay. Tests: `RejectTests`, `RejectPageTests`.
 - **Orders:** double click on checkout gives one order. Two customers buying the last item: one wins. Price, stock, fee or store changes during checkout are refused with a message. An expired review orders nothing. Double accept, pickup and delivery count once. Three-store orders arrive in parts.
 - **Money:** worked out by hand for a three-store order: 205.00 products + 60.00 delivery − 68.33 voucher = 196.67. Cancelling two parts refunded 136.67, and the last part 60.00. Order totals and payments match.
 - **Timing:** orders no store accepts are cancelled and refunded after 20 minutes. Orders wait when no rider is free. A rider never gets more than three jobs. A forced restart in the middle of an order kept sign-ins and the order.
-- **Security:** orders, addresses, cards, vouchers and deliveries of other people are refused, and so are pages of other roles. Scripts are shown as text. Search input cannot change the database query. Repeated wrong passwords are limited. Links that lead to other websites after sign-in are ignored.
+- **Security:** orders, addresses, cards, vouchers and deliveries of other people are refused, and so are pages of other roles. Scripts are shown as text. Search input cannot change the database query. Repeated wrong passwords are limited. Links that lead to other websites after sign-in are ignored. 179 tries to open or change a page of another role were all refused, and so was every form sent without its security key. After fix 34, about 600 requests with wrong or very long values in the forms and links caused no server error. No package has a known security problem.
 - **Display:** English and Arabic, light and dark, phone and desktop, empty lists. Keyboard: every control can be reached in order, and focus has a visible outline in the styles. The outline itself was not looked at on screen.
 - **Setup:** the README steps work from a clean clone with Docker, and an older database upgrades without losing orders.
 
@@ -94,12 +107,10 @@ Before going online:
 
 Features and decisions:
 
-6. Partners have no **Reject** button. An order they do not want waits for the 20-minute cancel.
-7. A job stays with its rider if they go offline or never pick it up. Nobody can move it to another rider.
-8. An accepted order with no free rider waits without a limit.
-9. Zone admins see reports for the whole platform. Should they see only their zone?
-10. Customers cannot delete a saved card.
-11. After a store is reinstated, its products must be switched on again one by one. The README describes this as intended.
-12. The user directory has no pages, so it will be slow with many users.
-13. Each open tab keeps a live connection. A browser allows about six, so a seventh tab can hang.
-14. The new business form loses its text after a mistake.
+6. A job stays with its rider if they go offline or never pick it up. Nobody can move it to another rider.
+7. An accepted order with no free rider waits without a limit.
+8. Zone admins see reports for the whole platform. Should they see only their zone?
+9. Customers cannot delete a saved card.
+10. After a store is reinstated, its products must be switched on again one by one. The README describes this as intended.
+11. The user directory has no pages, so it will be slow with many users.
+12. Each open tab keeps a live connection. A browser allows about six, so a seventh tab can hang.
