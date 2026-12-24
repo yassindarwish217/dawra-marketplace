@@ -1268,6 +1268,14 @@ BEGIN
        or @payment_method not in ('Cash', 'Card', 'Wallet')
         RETURN -1;
 
+    -- One checkout at a time in each area, before any product is read. Without this, customers buying the same
+    -- dish together all read its stock and then block each other (a deadlock). The lock ends with the transaction.
+    IF @@TRANCOUNT > 0
+    BEGIN
+        DECLARE @area NVARCHAR(40) = CONCAT('Dawra.Checkout.', (select zone_id from Address where address_id = @address_id));
+        EXEC sp_getapplock @Resource = @area, @LockMode = 'Exclusive', @LockOwner = 'Transaction';
+    END;
+
     IF exists (select 1 from Users where user_id = @customer_id and account_status = 'Blacklisted') RETURN -3;
     IF @status <> 'Active' RETURN -4;
     IF isnull(dbo.h_ActiveAddress(@customer_id), 0) <> @address_id RETURN -4;
