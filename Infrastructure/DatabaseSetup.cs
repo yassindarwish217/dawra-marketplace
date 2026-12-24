@@ -4,8 +4,9 @@ using Microsoft.Data.SqlClient;
 namespace Marketplace;
 
 // Creates the Dawra database when it is missing, installs the baseline schema (and the demo data when asked),
-// then applies every script in database/migrations that has not run yet. Each migration runs in one transaction
-// and is recorded in dbo.SchemaVersions, so an existing database is upgraded in place.
+// then applies every script in database/migrations that has not run yet, and those in database/demo when demo data is
+// turned on. Each script runs in one transaction and is recorded in dbo.SchemaVersions, so an existing database is
+// upgraded in place.
 public sealed partial class DatabaseSetup(IConfiguration settings, IHostEnvironment environment, ILogger<DatabaseSetup> logger)
 {
     private string Folder => Path.Combine(environment.ContentRootPath, "database");
@@ -52,19 +53,7 @@ public sealed partial class DatabaseSetup(IConfiguration settings, IHostEnvironm
         else if (!await IsAppliedAsync(db, "000-baseline", ct))
             await ExecuteAsync(db, null, "INSERT INTO dbo.SchemaVersions (script) VALUES ('000-baseline')", ct);
 
-        var migrations = Path.Combine(Folder, "migrations");
-        foreach (var file in Directory.Exists(migrations) ? Directory.GetFiles(migrations, "*.sql").Order(StringComparer.Ordinal).ToArray() : Array.Empty<string>())
-        {
-            var script = Path.GetFileNameWithoutExtension(file);
-            if (await IsAppliedAsync(db, script, ct)) continue;
-            logger.LogInformation("Applying database migration {Script}", script);
-            await using var transaction = (SqlTransaction)await db.BeginTransactionAsync(ct);
-            await ExecuteBatchesAsync(db, transaction, await File.ReadAllTextAsync(file, ct), ct);
-            await using var record = new SqlCommand("INSERT INTO dbo.SchemaVersions (script) VALUES (@script)", db, transaction);
-            record.Parameters.AddWithValue("@script", script);
-            await record.ExecuteNonQueryAsync(ct);
-            await transaction.CommitAsync(ct);
-        }
+        await RunFolderAsync(db, "migrations", "", ct);
 
         // Procedures, functions, views and triggers are re-applied whenever objects.sql changes.
         var objects = await ReadAsync("objects.sql", ct);
@@ -76,6 +65,27 @@ public sealed partial class DatabaseSetup(IConfiguration settings, IHostEnvironm
             await ExecuteBatchesAsync(db, transaction, objects, ct);
             await using var record = new SqlCommand("DELETE FROM dbo.SchemaVersions WHERE script LIKE 'objects-%'; INSERT INTO dbo.SchemaVersions (script) VALUES (@script)", db, transaction);
             record.Parameters.AddWithValue("@script", version);
+            await record.ExecuteNonQueryAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+
+        // More demo stores and dishes, added once to new and existing demo databases.
+        if (seedDemo) await RunFolderAsync(db, "demo", "demo-", ct);
+    }
+
+    // Runs the numbered scripts of a folder that this database has not had yet.
+    private async Task RunFolderAsync(SqlConnection db, string folder, string prefix, CancellationToken ct)
+    {
+        var path = Path.Combine(Folder, folder);
+        foreach (var file in Directory.Exists(path) ? Directory.GetFiles(path, "*.sql").Order(StringComparer.Ordinal).ToArray() : [])
+        {
+            var script = prefix + Path.GetFileNameWithoutExtension(file);
+            if (await IsAppliedAsync(db, script, ct)) continue;
+            logger.LogInformation("Applying database script {Script}", script);
+            await using var transaction = (SqlTransaction)await db.BeginTransactionAsync(ct);
+            await ExecuteBatchesAsync(db, transaction, await File.ReadAllTextAsync(file, ct), ct);
+            await using var record = new SqlCommand("INSERT INTO dbo.SchemaVersions (script) VALUES (@script)", db, transaction);
+            record.Parameters.AddWithValue("@script", script);
             await record.ExecuteNonQueryAsync(ct);
             await transaction.CommitAsync(ct);
         }
