@@ -11,8 +11,8 @@ A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**.
 | Role | Features |
 | --- | --- |
 | Customer | Tap a kind of food or search for a dish in English or Arabic, then filter by area, opening hours or offers. Add items in one tap from a store menu, see the cart count in the menu bar, save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
-| Partner | A kitchen board with New, Preparing, Rider coming and On the way columns, ticket timers and late-order warnings. Manage stock, discounts, phones and website, and inspect sales by product. |
-| Rider | A phone-first screen: one switch to go online, today's numbers and a job card per delivery with the store-to-door route. Deliveries arrive by themselves while online. |
+| Partner | Orders move through four stops (New, Preparing, Rider coming and On the way) with timers and late-order warnings. The menu shows every dish as a plate with its stock and an on/off switch. Add photos, Arabic names, discounts and opening hours, and follow sales by day, best sellers and reviews. |
+| Rider | A phone-first screen: one switch to go online, today's numbers and a job card per delivery with the store photo, the store-to-door route and the cash to collect. Deliveries arrive by themselves while online. Earnings are shown by day and by trip. |
 | Admin | A Cairo zone health map, business approvals, vouchers, customer access, an activity log of admin actions, and reports. Zone admins have a narrower scope than super admins. |
 
 ### How orders move
@@ -36,9 +36,13 @@ Captured from the current version with the demo data.
 | --- | --- | --- | --- | --- |
 | ![Phone: browse](docs/screenshots/phone-browse.jpg) | ![Phone: store menu with the cart bar](docs/screenshots/phone-store.jpg) | ![Phone: cart with the price summary](docs/screenshots/phone-cart.jpg) | ![Phone: order steps in Arabic, right to left](docs/screenshots/phone-tracking.jpg) | ![Phone: rider job card with the store-to-door route](docs/screenshots/rider.jpg) |
 
-| Partner kitchen board | Arabic, dark theme | Admin, dark theme |
+| Partner orders | Partner menu | Partner reports |
 | --- | --- | --- |
-| ![Nile Kitchen with a new order waiting on the kitchen board](docs/screenshots/partner.jpg) | ![The store list in Arabic, right to left, in the dark theme](docs/screenshots/arabic-dark.jpg) | ![Admin operations page with the Cairo zone health map](docs/screenshots/admin.jpg) |
+| ![Nile Kitchen with a new order waiting and the four stops of an order](docs/screenshots/partner.jpg) | ![The partner's menu with dish photos, stock and on/off switches](docs/screenshots/partner-menu.jpg) | ![Sales by day, best sellers and customer reviews](docs/screenshots/partner-reports.jpg) |
+
+| Arabic, dark theme | Admin, dark theme |
+| --- | --- |
+| ![The store list in Arabic, right to left, in the dark theme](docs/screenshots/arabic-dark.jpg) | ![Admin operations page with the Cairo zone health map](docs/screenshots/admin.jpg) |
 
 ## Run locally
 
@@ -78,7 +82,7 @@ The seed provides 40 fictional accounts, 20 businesses (four open restaurants in
 ## Try an order
 
 1. Sign in as the customer and open **Cart**. Remove Panadol Extra so only Nile Kitchen remains. Choose **Cash**, review the total and place the order. Note its number.
-2. Log out and sign in as the partner. Accept that number in the **New** column of the **Kitchen board**. Dawra assigns an available rider in the delivery zone.
+2. Log out and sign in as the partner. Accept that number under **New** on the **Orders** page. Dawra assigns an available rider in the delivery zone.
 3. Sign in as the rider. Find the same number, mark it picked up, then mark it delivered. The seeded assignment can change if other orders or rider availability change.
 4. Return as the customer and open **Orders → Past**. View the delivered order, rate the rider or leave a review. The admin dashboard shows the remaining live queue.
 
@@ -152,4 +156,4 @@ dotnet test tests/Dawra.Tests.csproj -c Release
 
 ## Demo boundaries
 
-Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. Schema changes ship as numbered migrations, applied automatically at startup. The restaurants are invented. Each store and dish keeps its photo and Arabic name in the database; the photos are from Unsplash and are listed in [docs/PHOTO_CREDITS.md](docs/PHOTO_CREDITS.md). Products a partner adds show a plain plate, because there is no photo upload yet. The screenshots were taken with WebKit, the engine of Safari.
+Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. Schema changes ship as numbered migrations, applied automatically at startup. The restaurants are invented. Each store and dish keeps its photo and Arabic name in the database; the photos are from Unsplash and are listed in [docs/PHOTO_CREDITS.md](docs/PHOTO_CREDITS.md). A product shows a plain plate until its partner adds a photo. Uploaded photos are made small in the browser, lose their camera and location details, and are kept in the database. The screenshots were taken with WebKit, the engine of Safari.
