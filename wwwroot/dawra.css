@@ -133,7 +133,8 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; margin:
 /* Browse */
 .address { display: flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; }
 .address .icon { width: 20px; height: 20px; color: var(--muted); }
-.address-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.address-text { display: flex; gap: .3em; min-width: 0; white-space: nowrap; color: var(--muted); }
+.address-text .street { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .address-text strong { color: var(--ink); }
 .address.still { margin-bottom: 14px; }
 .change { flex: none; color: var(--good); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }

@@ -85,7 +85,7 @@ public static partial class Shop
         }));
         int filters = (allAreas ? 1 : 0) + (sort != "name" ? 1 : 0) + (openOnly ? 1 : 0) + (dealsOnly ? 1 : 0);
         string content = $"""
-            <a class='address' href='/shop/addresses'>{Icon("pin")}<span class='address-text'><span>Delivering to</span> <strong>{Encode(zone)}</strong> <span>{Encode(profile.Text("active_address"))}</span></span><span class='change'>Change</span></a>
+            <a class='address' href='/shop/addresses'>{Icon("pin")}<span class='address-text'><span>Delivering to</span> <strong>{Encode(zone)}</strong> <span class='street' dir='auto'>{Encode(profile.Text("active_address"))}</span></span><span class='change'>Change</span></a>
             <form class='finder' method='get' action='/shop'>
               {(selection is null ? "" : Hidden("category", selection))}
               <label class='search'><span class='hidden-label'>Search dishes and stores</span><input type='search' name='keyword' maxlength='100' {Value(term)} placeholder='Search dishes and stores'></label>
@@ -309,7 +309,7 @@ public static partial class Shop
             (walletShort ? Notice("Your wallet balance does not cover this total. Go back and pay Cash or by card.") + Link("/shop/cart", "← Back to cart", "button")
                 : html.Post(ctx, "/shop/checkout/place", Hidden("quote", token), "Place order", formClass: "main-action")) + "</aside>";
         return html.Page(ctx, "Review order", Heading("Review your order") +
-            $"<div class='checkout'><div><p class='address still'>{Icon("pin")}<span class='address-text'><span>Delivering to</span> <strong>{Encode(Profile(ctx).Text("active_zone"))}</strong> <span>{Encode(Profile(ctx).Text("active_address"))}</span></span></p>" +
+            $"<div class='checkout'><div><p class='address still'>{Icon("pin")}<span class='address-text'><span>Delivering to</span> <strong>{Encode(Profile(ctx).Text("active_zone"))}</strong> <span class='street' dir='auto'>{Encode(Profile(ctx).Text("active_address"))}</span></span></p>" +
             $"{lines}{Link("/shop/cart", "← Back to cart", "text-link")}</div>{summary}</div>");
     }
 
