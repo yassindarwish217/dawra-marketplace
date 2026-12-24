@@ -822,7 +822,8 @@ GO
 
 -- Update_Business_Info
 CREATE OR ALTER PROCEDURE Update_Business_Info
-    @business_id int, @opening_hour time, @closing_hour time, @phone char(11), @link_website NVARCHAR(255)
+    @business_id int, @opening_hour time, @closing_hour time, @phone char(11), @link_website NVARCHAR(255),
+    @texts BIT = 0, @description NVARCHAR(255) = NULL, @name_ar NVARCHAR(100) = NULL, @description_ar NVARCHAR(255) = NULL
 as
 begin
     if not exists (select 1 from Business where business_id = @business_id) return -1;
@@ -833,7 +834,11 @@ begin
     update Business
     set opening_hour = isnull(@opening_hour, opening_hour),
         closing_hour = isnull(@closing_hour, closing_hour),
-        link_website = @link_website  -- an empty website field clears it
+        link_website = @link_website, -- an empty website field clears it
+        -- The texts change only when the store page sends them (@texts = 1).
+        description = case when @texts = 1 then @description else description end,
+        name_ar = case when @texts = 1 then @name_ar else name_ar end,
+        description_ar = case when @texts = 1 then @description_ar else description_ar end
     where business_id = @business_id;
     if @phone is not null insert into Business_Phone (business_id, phone) values (@business_id, @phone);
     return 0;
@@ -866,37 +871,40 @@ GO
 -- Upsert_Product
 CREATE OR ALTER PROCEDURE Upsert_Product
     @business_id INT, @product_id INT, @name NVARCHAR(100), @description NVARCHAR(255),
-    @category NVARCHAR(50), @price DECIMAL(10,2), @is_available BIT, @stock INT = NULL
+    @category NVARCHAR(50), @price DECIMAL(10,2), @is_available BIT, @stock INT = NULL, @discount DECIMAL(10,2) = NULL,
+    @arabic BIT = 0, @name_ar NVARCHAR(100) = NULL, @description_ar NVARCHAR(255) = NULL
 as
 BEGIN
-    DECLARE @status NVARCHAR(20), @owner INT, @discount DECIMAL(10,2);
-    IF @stock < 0 RETURN -1;
+    DECLARE @status NVARCHAR(20), @owner INT;
+    IF @stock < 0 or @discount < 0 RETURN -1;
     select @status = status from Business where business_id = @business_id;
     IF @status is null RETURN -1;
 
     IF @product_id is not null
     BEGIN
-        select @owner = business_id, @discount = discount_amount from Product where product_id = @product_id;
+        -- Without a new discount the product keeps the one it has.
+        select @owner = business_id, @discount = isnull(@discount, discount_amount) from Product where product_id = @product_id;
         IF @owner is null RETURN -1;
         IF @owner <> @business_id RETURN -3;
     END
 
     IF isnull(@name, '') = '' or isnull(@category, '') = ''
        or @price is null or @price <= 0 or @is_available is null
-       or (@product_id is not null and @discount > 0.5 * @price)
+       or @discount > 0.5 * @price
         RETURN -1;
     IF @status = 'Suspended' RETURN -4;
 
     IF @product_id is null
-        insert into Product (name, description, category, price, discount_amount, is_available, business_id, stock)
-        values (@name, @description, @category, @price, 0, @is_available, @business_id, isnull(@stock, 0));
+        insert into Product (name, description, category, price, discount_amount, is_available, business_id, stock, name_ar, description_ar)
+        values (@name, @description, @category, @price, isnull(@discount, 0), @is_available, @business_id, isnull(@stock, 0), @name_ar, @description_ar);
     ELSE
         update Product
-        set -- An Arabic text describes the old wording, so it goes away when the partner changes that wording.
-            name_ar = case when name = @name then name_ar end,
-            description_ar = case when isnull(description, '') = isnull(@description, '') then description_ar end,
+        set -- The product page sends the Arabic texts too (@arabic = 1). Without them, an Arabic text describes
+            -- the old wording, so it goes away when that wording changes.
+            name_ar = case when @arabic = 1 then @name_ar when name = @name then name_ar end,
+            description_ar = case when @arabic = 1 then @description_ar when isnull(description, '') = isnull(@description, '') then description_ar end,
             name = @name, description = @description, category = @category,
-            price = @price, is_available = @is_available
+            price = @price, discount_amount = @discount, is_available = @is_available
         where product_id = @product_id;
     RETURN 0;
 END;
@@ -916,6 +924,29 @@ begin
     update Product set is_available = @is_available where product_id = @product_id;
     return 0;
 end;
+GO
+
+-- Set_Photo: a partner's own photo for one product, or for the store when no product is given. It takes the place of the last one.
+CREATE OR ALTER PROCEDURE Set_Photo @partner_id INT, @product_id INT, @content VARBINARY(MAX)
+AS
+BEGIN
+    DECLARE @business_id INT, @status NVARCHAR(20), @old VARCHAR(100), @new VARCHAR(100);
+    SELECT @business_id = business_id, @status = status, @old = image FROM Business WHERE partner_id = @partner_id;
+    IF @business_id IS NULL OR @content IS NULL RETURN -1;
+    IF @product_id IS NOT NULL
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM Product WHERE product_id = @product_id AND business_id = @business_id) RETURN -3;
+        SELECT @old = image FROM Product WHERE product_id = @product_id;
+    END;
+    IF @status = 'Suspended' RETURN -4;
+
+    INSERT INTO Photo (business_id, content) VALUES (@business_id, @content);
+    SET @new = 'uploads/' + CAST(SCOPE_IDENTITY() AS VARCHAR(12));
+    IF @product_id IS NULL UPDATE Business SET image = @new WHERE business_id = @business_id;
+    ELSE UPDATE Product SET image = @new WHERE product_id = @product_id;
+    DELETE FROM Photo WHERE business_id = @business_id AND 'uploads/' + CAST(photo_id AS VARCHAR(12)) = @old;
+    RETURN 0;
+END;
 GO
 
 -- Set_Product_Promotion
@@ -1896,7 +1927,7 @@ return
 (
     select b.business_id,
            b.name as business_name, b.name_ar as business_name_ar, b.image,
-           b.description,
+           b.description, b.description_ar,
            b.link_website,
            case when r.business_id is not null then 'Restaurant' else 'Pharmacy' end as business_type,
            r.cuisine_type,
@@ -1935,7 +1966,7 @@ return
 (
     select p.product_id,
            p.name as product_name, p.name_ar as product_name_ar, p.image,
-           p.description,
+           p.description, p.description_ar,
            p.category,
            p.price,
            p.discount_amount,

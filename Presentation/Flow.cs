@@ -39,7 +39,7 @@ internal static class Flow
         return $"<ol class='tracker{(status == "Cancelled" ? " cancelled" : "")}' aria-label='Progress: {Encode(status)}'>{string.Concat(steps)}</ol>";
     }
     public static string Value(object? value) => $"value='{Encode(value)}'";
-    public static string EGP(decimal value) => $"EGP {value.ToString("0.00", CultureInfo.InvariantCulture)}";
+    public static string EGP(decimal value) => $"EGP {value.ToString("#,0.00", CultureInfo.InvariantCulture)}";
     // A name or description from the database: the Arabic one on Arabic pages when there is one.
     public static string Name(HttpContext context, Row row, string key) =>
         Localizer.IsArabic(context) && row.Text(key + "_ar") is { Length: > 0 } arabic ? arabic : row.Text(key);
@@ -71,7 +71,7 @@ internal static class Flow
             return Item("/shop", "Browse", "browse") +
                 NavLink(context, "/shop/cart", "Cart", context.Items["ShopProfile"] is Row profile ? profile.Number("cart_items") : 0, "cart") +
                 Item("/shop/orders", "Orders", "orders");
-        if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Menu", "menu") + Item("/partner/reports", "Reports", "reports");
+        if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Menu", "menu") + Item("/partner/store", "Store", "manage") + Item("/partner/reports", "Reports", "reports");
         if (context.User.IsInRole("Rider")) return Item("/rider/reports", "Earnings", "reports");
         if (context.User.IsInRole("Admin")) return Item("/admin/manage", "Manage", "manage") + Item("/admin/reports", "Reports", "reports");
         return "";

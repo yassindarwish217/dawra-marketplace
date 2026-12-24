@@ -34,6 +34,10 @@ public static partial class Localizer
     public static string KindsNamed(string arabic) =>
         string.Join('|', Arabic.Where(entry => entry.Key.Length <= 20 && Plain(entry.Value).Contains(Plain(arabic), StringComparison.Ordinal)).Select(entry => entry.Key));
 
+    // The English word behind an Arabic one, so "حلويات" typed as a menu section joins "Desserts". Other words stay as typed.
+    public static string English(string arabic, IEnumerable<string> known) =>
+        known.FirstOrDefault(word => Arabic.GetValueOrDefault(word) == arabic) ?? Arabic.FirstOrDefault(entry => entry.Value == arabic).Key ?? arabic;
+
     private static readonly string[] Months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
     // "16 Dec 2028" becomes "16 ديسمبر 2028" (Egyptian apps keep Western digits).
     private static string MonthOf(string abbreviation) =>
@@ -55,6 +59,13 @@ public static partial class Localizer
         (new(@"^Hours (\d\d:\d\d) to (\d\d:\d\d)$"), m => $"من {m.Groups[1].Value} إلى {m.Groups[2].Value}"),
         (new(@"^Cancel order (\d+)\? This cannot be undone\. (EGP [\d.,]+) will be refunded(\. It .+)$"),
             m => $"إلغاء الطلب {m.Groups[1].Value}؟ لا يمكن التراجع عن ذلك. المبلغ المسترد {Or(m.Groups[2].Value)}{Or(m.Groups[3].Value)}"),
+        (new(@"^(\d+) left$"), m => $"متبقي {m.Groups[1].Value}"),
+        (new(@"^(\d+) sold$"), m => $"اتباع {m.Groups[1].Value}"),
+        (new(@"^(\d+) ratings?$"), m => Number(m, "تقييم واحد", "تقييمان", "تقييمات", "تقييمًا")),
+        (new(@"^(\d+) days$"), m => Number(m, "يوم واحد", "يومان", "أيام", "يومًا")),
+        (new(@"^(\d{1,2}) ([A-Z][a-z]{2})$"), m => $"{m.Groups[1].Value} {MonthOf(m.Groups[2].Value)}"),
+        (new(@"^(\d{1,2} [A-Z][a-z]{2}) – (\d{1,2} [A-Z][a-z]{2})$"), m => $"{Or(m.Groups[1].Value)} – {Or(m.Groups[2].Value)}"),
+        (new(@"^Save stock of (.+)$"), m => $"حفظ كمية {m.Groups[1].Value}"),
         (new(@"^Only (\d+) left$"), m => $"متبقي {m.Groups[1].Value} فقط"),
         (new(@"^([\d.]+)% off$"), m => $"خصم {m.Groups[1].Value}%"),
         (new(@"^(EGP [\d.,]+) off$"), m => $"خصم {Or(m.Groups[1].Value)}"),
@@ -102,8 +113,12 @@ public static partial class Localizer
     public static string Text(HttpContext context, string english) => IsArabic(context) ? Lookup(english) ?? english : english;
 
     public static string Translate(string html) =>
-        Attribute().Replace(TextNode().Replace(html, m => ">" + Swap(m.Groups[1].Value, Isolatable(html, m.Index)) + "<"),
+        Attribute().Replace(TextNode().Replace(html, m => InTextArea(html, m.Index) ? m.Value : ">" + Swap(m.Groups[1].Value, Isolatable(html, m.Index)) + "<"),
             m => $"{m.Groups[1].Value}='{Swap(m.Groups[2].Value)}'");
+
+    // What a person wrote in a text box goes back to the database when they save, so it is never translated.
+    private static bool InTextArea(string html, int index) =>
+        html.LastIndexOf('<', index) is >= 0 and var open && html.AsSpan(open + 1).StartsWith("textarea", StringComparison.OrdinalIgnoreCase);
 
     // English data (names, addresses) inside an Arabic page is wrapped in <bdi> so "18 Road 9" keeps its order.
     // Text that cannot hold markup (titles, options, scripts, styles, text areas, drawing labels) is left alone.

@@ -51,7 +51,7 @@ public static partial class Shop
             """;
     }
 
-    private static string Price(Row product)
+    internal static string Price(Row product)
     {
         var price = $"<strong>{EGP(Number(product, "final_price"))}</strong>";
         return $"<span class='price{(Number(product, "discount_amount") > 0 ? " reduced" : "")}'>" + price +
@@ -69,7 +69,7 @@ public static partial class Shop
     }
 
     // Meals first, then what goes with them.
-    private static int MenuOrder(string category) => category switch { "Sides" => 1, "Desserts" => 2, "Drinks" => 3, _ => 0 };
+    internal static int MenuOrder(string category) => category switch { "Sides" => 1, "Desserts" => 2, "Drinks" => 3, _ => 0 };
 
     private static async Task<IResult> Business(HttpContext ctx, Html html, Database db, int id)
     {
@@ -122,11 +122,13 @@ public static partial class Shop
         if (products.Count == 0) content += "<p class='empty'>No products available right now.</p>";
         content += "<section class='reviews' id='reviews'><h2>Customer reviews</h2>";
         if (reviews.Count == 0) content += "<p class='muted'>No reviews yet.</p>";
-        foreach (var review in reviews)
-            content += $"<article class='review'><h3>{Encode(review.Text("headline"))}</h3><p>{Encode(review.Text("description"))}</p>" +
-                $"<small><span aria-label='{review.Number("rating")} stars'>{new string('★', review.Number("rating"))}</span> <span>{Encode(Format(review["feedback_date"]))}</span></small></article>";
+        content += string.Concat(reviews.Select(ReviewCard));
         return html.Page(ctx, name, content + "</section>" + await CartBar(ctx, db));
     }
+
+    internal static string ReviewCard(Row review) =>
+        $"<article class='review'><h3>{Encode(review.Text("headline"))}</h3><p>{Encode(review.Text("description"))}</p>" +
+        $"<small><span aria-label='{review.Number("rating")} stars'>{new string('★', review.Number("rating"))}</span> <span>{Encode(Format(review["feedback_date"]))}</span></small></article>";
 
     // One dish on a menu. orderFrom is the store to come back to after a one-tap add; null when ordering is not possible.
     private static string Dish(HttpContext ctx, Html html, Row product, int? orderFrom)

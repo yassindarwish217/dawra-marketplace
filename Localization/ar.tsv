@@ -740,3 +740,96 @@ Customer blacklisted.	تم حظر العميل.
 None · Super Admin	بدون · مسؤول عام
 The available items of that order were copied into a new cart for the address you chose, and it is now your active address. Review them before checking out.	نُسخت المنتجات المتاحة من هذا الطلب إلى سلة جديدة للعنوان الذي اخترته، وأصبح هو عنوانك النشط. راجعها قبل إتمام الطلب.
 Order food and pharmacy items to your door.	اطلب أكل واحتياجات الصيدلية لحد بابك.
+
+# Partner and rider pages
+Deliveries	التوصيلات
+Menu	القائمة
+Earnings	الأرباح
+Open your store on Dawra	افتح متجرك على دورة
+Add your store and its hours. An admin checks it, then customers in your area can order.	أضف متجرك ومواعيده. يراجعه أحد المسؤولين، ثم يستطيع عملاء منطقتك الطلب.
+Register my store	سجّل متجري
+Sales today	مبيعات اليوم
+Rating	التقييم
+Orders in progress	الطلبات الجارية
+No orders right now	لا توجد طلبات الآن
+New orders appear here by themselves.	الطلبات الجديدة تظهر هنا تلقائيًا.
+Finished orders	الطلبات المنتهية
+Orders you complete are listed here.	الطلبات التي تنهيها تظهر هنا.
+Show all orders	عرض كل الطلبات
+Running low	قارب على النفاد
+You’re online.	أنت متصل.
+You’re offline.	أنت غير متصل.
+You’re offline	أنت غير متصل
+Your deliveries	توصيلاتك
+Waiting for orders	في انتظار الطلبات
+New deliveries appear here by themselves.	التوصيلات الجديدة تظهر هنا تلقائيًا.
+Go online to receive deliveries.	ابدأ الاتصال لتصلك التوصيلات.
+Online	متصل
+Go online	ابدأ الاتصال
+Go offline	أوقف الاتصال
+Deliver to the customer	وصّل إلى العميل
+Pick up from the store	استلم من المتجر
+Collect in cash	حصّل نقدًا
+Already paid	مدفوع بالفعل
+You earn	ربحك
+Your menu is empty	قائمتك فارغة
+Add your first product with a photo, and customers can order it straight away.	أضف أول منتج مع صورة، ويستطيع العملاء طلبه فورًا.
+Edit	تعديل
+In stock	الكمية
+On the menu	في القائمة
+Change photo	غيّر الصورة
+Add a photo	أضف صورة
+A square photo from above looks best.	الصورة المربعة من أعلى هي الأفضل.
+Name in English	الاسم بالإنجليزية
+Name in Arabic	الاسم بالعربية
+Description in English	الوصف بالإنجليزية
+Description in Arabic	الوصف بالعربية
+Menu section	قسم القائمة
+Discount (EGP), up to half the price	الخصم (ج.م)، حتى نصف السعر
+Add to the menu	أضف إلى القائمة
+Your store was sent for approval.	تم إرسال متجرك للمراجعة.
+Register a store	تسجيل متجر
+Register your store	سجّل متجرك
+Fill this in once. An admin checks it, then customers in your area can order.	املأ البيانات مرة واحدة. يراجعها أحد المسؤولين، ثم يستطيع عملاء منطقتك الطلب.
+Opens at	يفتح الساعة
+Closes at	يغلق الساعة
+Use the same opening and closing time to stay open 24 hours.	اختر وقت الفتح والإغلاق نفسه ليبقى متجرك مفتوحًا 24 ساعة.
+Save store	حفظ المتجر
+Phones	أرقام الهاتف
+What do you sell?	ماذا تبيع؟
+Food	طعام
+Pharmacy products	منتجات صيدلية
+Store name	اسم المتجر
+Cuisine, such as Egyptian	المطبخ، مثل: مصري
+Main food, such as Grills	الأكل الأساسي، مثل: مشويات
+Pharmacy type, such as Community	نوع الصيدلية، مثل: صيدلية مجتمعية
+Minutes to deliver an order	دقائق توصيل الطلب
+Website (optional)	الموقع الإلكتروني (اختياري)
+Description (optional)	الوصف (اختياري)
+Send for approval	أرسل للمراجعة
+Period	الفترة
+Today	اليوم
+Other dates	تواريخ أخرى
+Show these dates	اعرض هذه التواريخ
+Sales	المبيعات
+Items sold	القطع المباعة
+Average order	متوسط الطلب
+Sales by day	المبيعات حسب اليوم
+Sales by week	المبيعات حسب الأسبوع
+Sales by month	المبيعات حسب الشهر
+Earnings by day	الأرباح حسب اليوم
+Earnings by week	الأرباح حسب الأسبوع
+Earnings by month	الأرباح حسب الشهر
+Nothing in these days yet.	لا يوجد شيء في هذه الأيام بعد.
+Best sellers	الأكثر مبيعًا
+Nothing was sold in these days.	لم يُبَع شيء في هذه الأيام.
+Customer ratings	تقييمات العملاء
+No ratings yet.	لا توجد تقييمات بعد.
+You earned	ربحت
+Delivery fees	رسوم التوصيل
+Average time	متوسط الوقت
+Your trips	رحلاتك
+No trips in these days.	لا توجد رحلات في هذه الأيام.
+The other details are saved, but not the photo. Choose a JPG photo smaller than 3 MB.	تم حفظ باقي البيانات ما عدا الصورة. اختر صورة JPG أصغر من 3 ميجابايت.
+Your business is suspended, so its photos cannot be changed until an admin reinstates it.	متجرك موقوف، فلا يمكن تغيير صوره حتى يعيد المسؤول تفعيله.
+Enter a name, a menu section and a price above 0. If the product has a discount, the price must be at least twice the discount.	أدخل الاسم وقسم القائمة وسعرًا أكبر من 0. إذا كان للمنتج خصم، يجب ألا يقل السعر عن ضعف الخصم.

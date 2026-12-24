@@ -31,7 +31,7 @@ internal static class PartnerHome
         if (business is null)
             return html.Page(context, "Orders", "<section class='start'><img class='photo plate large' src='/images/courier.jpg' width='1200' height='800' alt=''><div>" +
                 Heading("Open your store on Dawra", "Add your store and its hours. An admin checks it, then customers in your area can order.") +
-                Link("/partner/manage", "Register my store", "button big") + "</div></section>");
+                Link("/partner/store", "Register my store", "button big") + "</div></section>");
 
         var store = Int("@business", business.Number("business_id"));
         var active = await db.QueryAsync("""

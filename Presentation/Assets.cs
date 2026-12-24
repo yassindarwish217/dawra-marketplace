@@ -56,9 +56,45 @@ public static class Assets
           const [path, top] = (saved || '').split('|');
           if (path === location.pathname) window.scrollTo({ top: Number(top), behavior: 'instant' });
           document.addEventListener('submit', (event) => {
-            if (event.target.matches('.quick-add, .qty-step')) sessionStorage.setItem(key, location.pathname + '|' + window.scrollY);
+            if (event.target.matches('.quick-add, .qty-step, .stock, .switch')) sessionStorage.setItem(key, location.pathname + '|' + window.scrollY);
           });
         })();
+        // The Save button of a stock box shows only when its number was changed.
+        document.querySelectorAll('form.stock').forEach((form) => {
+          const input = form.elements.units;
+          const update = () => form.classList.toggle('same', input.value === input.defaultValue);
+          input.addEventListener('input', update);
+          update();
+        });
+        // A chosen photo is cut to its shape and made small here, and shown before it is saved.
+        // Drawing it again also leaves out where and when it was taken.
+        document.querySelectorAll('.picker input').forEach((input) => {
+          input.addEventListener('change', async () => {
+            const file = input.files[0];
+            if (!file) return;
+            const picker = input.closest('.picker');
+            let photo;
+            try { photo = await createImageBitmap(file); } catch { return; }
+            const canvas = document.createElement('canvas');
+            const [width, height] = [Number(input.dataset.width), Number(input.dataset.height)];
+            const scale = Math.max(width / photo.width, height / photo.height);
+            const [across, down] = [width / scale, height / scale];
+            canvas.width = width;
+            canvas.height = height;
+            canvas.className = picker.querySelector('.photo').className;
+            const brush = canvas.getContext('2d');
+            brush.fillStyle = '#fff';
+            brush.fillRect(0, 0, width, height);
+            brush.drawImage(photo, (photo.width - across) / 2, (photo.height - down) / 2, across, down, 0, 0, width, height);
+            canvas.toBlob((small) => {
+              const files = new DataTransfer();
+              files.items.add(new File([small], 'photo.jpg', { type: 'image/jpeg' }));
+              input.files = files.files;
+              picker.querySelector('.photo').replaceWith(canvas);
+              picker.classList.add('chosen');
+            }, 'image/jpeg', 0.86);
+          });
+        });
         // Open menus close with Escape or a click elsewhere.
         (() => {
           const menus = () => document.querySelectorAll('details.corner-menu[open], details.filters[open]');

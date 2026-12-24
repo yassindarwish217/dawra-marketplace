@@ -12,13 +12,15 @@ public sealed class Html(IAntiforgery antiforgery)
     public static string Encode(object? value) => WebUtility.HtmlEncode(Convert.ToString(value, CultureInfo.InvariantCulture) ?? "");
 
     public string Post(HttpContext context, string action, string fields, string label, string? confirm = null,
-        string? ariaLabel = null, string? formClass = null)
+        string? ariaLabel = null, string? formClass = null, bool? on = null)
     {
         var token = antiforgery.GetAndStoreTokens(context);
         var confirmation = confirm is null ? "" : $" data-confirm='{Encode(confirm)}'";
         var css = formClass is null ? "" : $" class='{Encode(formClass)}'";
-        var aria = ariaLabel is null ? "" : $" aria-label='{Encode(ariaLabel)}'";
-        return $"<form method='post' action='{Encode(action)}'{css}{confirmation}>" +
+        var aria = (ariaLabel is null ? "" : $" aria-label='{Encode(ariaLabel)}'") + (on is null ? "" : $" role='switch' aria-checked='{(on.Value ? "true" : "false")}'");
+        // A form that carries a photo has to be sent in parts.
+        var parts = fields.Contains("type='file'", StringComparison.Ordinal) ? " enctype='multipart/form-data'" : "";
+        return $"<form method='post' action='{Encode(action)}'{parts}{css}{confirmation}>" +
             Hidden(token.FormFieldName, token.RequestToken) + fields +
             $"<button type='submit'{aria}>{Encode(label)}</button></form>";
     }
@@ -108,6 +110,7 @@ public sealed class Html(IAntiforgery antiforgery)
         "cash" => "<path d='M3 7h18v10H3z'/><circle cx='12' cy='12' r='2.6'/><path d='M6 10v4M18 10v4'/>",
         "clock" => "<circle cx='12' cy='12' r='8.5'/><path d='M12 7.5V12l3 2'/>",
         "camera" => "<path d='M4 8h3.5L9 5.5h6L16.5 8H20v11H4z'/><circle cx='12' cy='13' r='3.4'/>",
+        "calendar" => "<path d='M4.5 6h15v14h-15zM4.5 10.5h15M8.5 3.5V8M15.5 3.5V8'/>",
         "plus" => "<path d='M12 5v14M5 12h14'/>",
         "menu" => "<path d='M7 3.5v17M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5M17 20.5v-7M17 13.5c-2 0-3-2-3-5s1.3-5 3-5z'/>",
         "key" => "<circle cx='8' cy='12' r='4'/><path d='M12 12h8.5v3.5M17 12v3'/>",
