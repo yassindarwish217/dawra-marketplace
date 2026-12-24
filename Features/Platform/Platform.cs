@@ -19,7 +19,7 @@ public static class Platform
         // These addresses only receive forms. Opening one (a language switch after a review, a sign-in that
         // returns to it, the address bar) goes to the page the form is on.
         foreach (var (form, page) in new[] { ("/shop/checkout/review", "/shop/cart"), ("/shop/checkout/place", "/shop/cart"),
-            ("/customer/address", "/shop/addresses"), ("/partner/accept", "/partner"), ("/rider/delivery", "/rider"),
+            ("/customer/address", "/shop/addresses"), ("/partner/accept", "/partner"), ("/partner/reject", "/partner"), ("/rider/delivery", "/rider"),
             ("/rider/availability", "/rider"), ("/admin/approval", "/admin"), ("/logout", "/") })
             app.MapGet(form, () => Results.Redirect(page));
         app.MapGet("/account/password", PasswordPage).RequireAuthorization();

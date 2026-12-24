@@ -1,14 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Marketplace;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Xunit;
 using static Marketplace.Database;
 
@@ -100,7 +95,7 @@ public class CheckoutRushTests(DawraApp app) : IClassFixture<DawraApp>
         try
         {
             var clients = new List<HttpClient>();
-            foreach (var buyer in buyers) clients.Add(await SignedIn(buyer.Name));
+            foreach (var buyer in buyers) clients.Add(await app.SignedInAsync("customer", buyer.Name));
             // Everyone reaches the last page first, then all press Place order together.
             var quotes = await Task.WhenAll(clients.Select(async client =>
             {
@@ -120,20 +115,6 @@ public class CheckoutRushTests(DawraApp app) : IClassFixture<DawraApp>
             Assert.Contains("notice error", await clients[late].GetStringAsync(pages[late]));
         }
         finally { await Hide(product); }
-    }
-
-    // A ready session cookie, because the sign-in form allows only a few tries a minute from one address.
-    private async Task<HttpClient> SignedIn(string name)
-    {
-        using var scope = app.Services.CreateScope();
-        var principal = await scope.ServiceProvider.GetRequiredService<AccountAccess>().AuthenticateAsync(name, Password, "Customer", Ct);
-        Assert.NotNull(principal);
-        var options = app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CookieAuthenticationDefaults.AuthenticationScheme);
-        var ticket = new AuthenticationTicket(principal, new AuthenticationProperties
-            { IssuedUtc = DateTimeOffset.UtcNow, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1) }, CookieAuthenticationDefaults.AuthenticationScheme);
-        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("Cookie", $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}");
-        return client;
     }
 
     private static FormUrlEncodedContent Form(params (string Key, string Value)[] fields) =>

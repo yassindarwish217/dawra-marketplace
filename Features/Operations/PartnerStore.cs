@@ -19,19 +19,21 @@ internal static class PartnerStore
     private static async Task<Row?> Business(HttpContext c, Database db) =>
         (await db.QueryAsync("SELECT * FROM dbo.h_MyBusiness(@id)", c.RequestAborted, Int("@id", UserId(c)))).SingleOrDefault();
 
-    private static string Hour(string label, string name, object? value = null) => Input(label, name, type: "time", extra: value is null ? "" : Value(Format(value)));
+    private static string Hour(string label, string name, object? value) => Input(label, name, type: "time", extra: Value(Format(value)));
 
-    private static string Phone(bool required) => Input("Phone (11 digits)", "phone", 11, "tel", required, "pattern='[0-9]{11}' inputmode='numeric'");
+    private static string Phone(bool required, string typed = "") => Input("Phone (11 digits)", "phone", 11, "tel", required, "pattern='[0-9]{11}' inputmode='numeric' " + Value(typed));
 
-    private static async Task<IResult> Store(HttpContext c, Html html, Database db)
+    private static Task<IResult> Store(HttpContext c, Html html, Database db) => Page(c, html, db);
+
+    private static async Task<IResult> Page(HttpContext c, Html html, Database db, string? error = null)
     {
         if (!db.IsConfigured) return Unavailable(c, html);
         var ct = c.RequestAborted;
         var business = await Business(c, db);
-        var message = Message(c, ("registered", "Your store was sent for approval."), ("saved", "Changes saved."), ("phone-removed", "Phone number removed."), ("phone-added", "Phone number added."));
+        var message = Message(c, ("registered", "Your store was sent for approval."), ("saved", "Changes saved."), ("phone-removed", "Phone number removed."), ("phone-added", "Phone number added.")) + Notice(error);
         if (business is null || business.Text("status") == "Rejected")
             return html.Page(c, "Register a store", Heading("Register your store", "Fill this in once. An admin checks it, then customers in your area can order.") + message +
-                (business is null ? "" : Notice("Your application was rejected. You can apply again.")) + await ApplicationAsync(c, html, db));
+                (business is null ? "" : Notice("Your application was rejected. You can apply again.")) + await ApplicationAsync(c, html, db), error is null ? 200 : 400);
 
         var phones = await db.QueryAsync("SELECT * FROM dbo.h_BusinessPhones(@id)", ct, Int("@id", business.Number("business_id")));
         var state = business.Text("status") switch { "Active" => ("good", "Active"), "Pending" => ("live", "Waiting for approval"), var other => ("bad", other) };
@@ -59,16 +61,18 @@ internal static class PartnerStore
     private static async Task<string> ApplicationAsync(HttpContext c, Html html, Database db)
     {
         var zones = await db.QueryAsync("SELECT * FROM dbo.h_ZoneList ORDER BY zone_name", c.RequestAborted);
+        bool pharmacy = Kept(c, "type") == "Pharmacy";
+        string Typed(string key, string start = "") => Value(Kept(c, key, start));
         string Kind(string value, string label, bool chosen) => $"<label><input type='radio' name='type' value='{value}' required{(chosen ? " checked" : "")}><span>{label}</span></label>";
         return html.Post(c, Path, Hidden("action", "register") +
-            "<fieldset class='choices two'><legend>What do you sell?</legend>" + Kind("Restaurant", "Food", true) + Kind("Pharmacy", "Pharmacy products", false) + "</fieldset><div class='pair'>" +
-            Input("Store name", "name", 100) + Select("Area", "zone", Options(zones, "zone_id", "zone_name")) +
-            $"<div class='for-food'>{Input("Cuisine, such as Egyptian", "cuisine", 50, required: false)}</div><div class='for-food'>{Input("Main food, such as Grills", "food", 50, required: false)}</div>" +
-            $"<div class='for-pharmacy'>{Input("Pharmacy type, such as Community", "pharmacy", 50, required: false)}</div>" +
-            Hour("Opens at", "opening") + Hour("Closes at", "closing") +
-            Input("Minutes to deliver an order", "minutes", type: "number", extra: "min='1' max='240' value='30'") + Phone(false) +
-            Input("Website (optional)", "website", 255, "url", false, "dir='ltr' placeholder='https://'") + "</div>" +
-            PartnerMenu.Area("Description (optional)", "description", "", "dir='auto'"), "Send for approval", formClass: "editor application");
+            "<fieldset class='choices two'><legend>What do you sell?</legend>" + Kind("Restaurant", "Food", !pharmacy) + Kind("Pharmacy", "Pharmacy products", pharmacy) + "</fieldset><div class='pair'>" +
+            Input("Store name", "name", 100, extra: Typed("name")) + Select("Area", "zone", Options(zones, "zone_id", "zone_name"), Kept(c, "zone")) +
+            $"<div class='for-food'>{Input("Cuisine, such as Egyptian", "cuisine", 50, required: false, extra: Typed("cuisine"))}</div><div class='for-food'>{Input("Main food, such as Grills", "food", 50, required: false, extra: Typed("food"))}</div>" +
+            $"<div class='for-pharmacy'>{Input("Pharmacy type, such as Community", "pharmacy", 50, required: false, extra: Typed("pharmacy"))}</div>" +
+            Input("Opens at", "opening", type: "time", extra: Typed("opening")) + Input("Closes at", "closing", type: "time", extra: Typed("closing")) +
+            Input("Minutes to deliver an order", "minutes", type: "number", extra: "min='1' max='240' " + Typed("minutes", "30")) + Phone(false, Kept(c, "phone")) +
+            Input("Website (optional)", "website", 255, "url", false, "dir='ltr' placeholder='https://' " + Typed("website")) + "</div>" +
+            PartnerMenu.Area("Description (optional)", "description", Kept(c, "description"), "dir='auto'"), "Send for approval", formClass: "editor application");
     }
 
     private static async Task<IResult> Save(HttpContext c, Database db, Html html)
@@ -77,7 +81,8 @@ internal static class PartnerStore
         var ct = c.RequestAborted;
         var f = await c.Request.ReadFormAsync(ct);
         var action = f.Field("action");
-        if (action == "register") return await Register(c, db, f);
+        if (action == "register")
+            return await Register(c, db, f) is var registered and not 0 ? await Page(c, html, db, Messages.For("registered", registered)) : Done(Path, 0, "registered");
         if (await Business(c, db) is not { } business) return Done(Path, -3, "saved", "profile");
         int id = business.Number("business_id");
         var phone = f.Field("phone");
@@ -104,19 +109,19 @@ internal static class PartnerStore
     private static bool Website(IFormCollection f) => f.Field("website") is var site &&
         (site.Length == 0 || site.Length <= 255 && Uri.TryCreate(site, UriKind.Absolute, out var url) && url.Scheme is "http" or "https");
 
-    private static async Task<IResult> Register(HttpContext c, Database db, IFormCollection f)
+    private static async Task<int> Register(HttpContext c, Database db, IFormCollection f)
     {
         string type = f.Field("type"), phone = f.Field("phone");
         bool food = type == "Restaurant";
         if (!f.Size("name", 100) || !f.Size("description", 255, true) || !Positive(f.Field("zone"), out var zone) || !Positive(f.Field("minutes"), out var minutes) ||
             !Hours(f, out var open, out var close) || !Website(f) || phone.Length != 0 && (phone.Length != 11 || !phone.All(char.IsAsciiDigit)) ||
             type is not ("Restaurant" or "Pharmacy") || (food ? !f.Size("cuisine", 50) || !f.Size("food", 50) : !f.Size("pharmacy", 50)))
-            return Done(Path, -1, "registered");
-        return Done(Path, await db.ExecuteAsync("dbo.Register_Business", c.RequestAborted,
+            return -1;
+        return await db.ExecuteAsync("dbo.Register_Business", c.RequestAborted,
             Int("@partner_id", UserId(c)), Text("@name", f.Field("name"), 100), Text("@description", f.Field("description"), 255),
             Text("@link_website", f.Field("website"), 255), Int("@zone_id", zone), Time("@opening_hour", open), Time("@closing_hour", close),
             Int("@expected_delivery_time", minutes), Text("@phone", phone, 11, true), Text("@business_type", type, 20),
             Text("@cuisine_type", food ? f.Field("cuisine") : null, 50), Text("@food_category", food ? f.Field("food") : null, 50),
-            Text("@pharmacy_type", food ? null : f.Field("pharmacy"), 50)), "registered");
+            Text("@pharmacy_type", food ? null : f.Field("pharmacy"), 50));
     }
 }

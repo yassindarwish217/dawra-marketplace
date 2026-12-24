@@ -70,10 +70,8 @@ public class PartnerPageTests(DawraApp app) : IClassFixture<DawraApp>
 
     private async Task<HttpClient> SignedIn(string role, string username, bool arabic = false)
     {
-        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var client = await app.SignedInAsync(role, username);
         if (arabic) await client.GetAsync("/lang/ar");
-        var response = await Send(client, $"/login/{role}", $"/login/{role}", null, ("username", username), ("password", "DawraDemo123!"));
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         return client;
     }
 
@@ -136,7 +134,12 @@ public class PartnerPageTests(DawraApp app) : IClassFixture<DawraApp>
         var name = "Qa " + Guid.NewGuid().ToString("N")[..12];
         var client = await SignedIn("partner", "partner_demo");
         var refused = await Send(client, "/partner/manage/new", "/partner/manage", null, Dish(name, "", price: "80", discount: "50"));
-        Assert.Contains("result=-1", refused.Headers.Location!.ToString());
+        var page = await refused.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("The discount must be between 0 and 50% of the price.", page);
+        // Everything that was typed is still in the form.
+        Assert.Contains($"value='{name}'", page);
+        Assert.Matches("name='discount'[^>]*value='50'", page);
         Assert.Null(await Product(name));
 
         var response = await Send(client, "/partner/manage/new", "/partner/manage", "not a photo"u8.ToArray(), Dish(name, ""));
@@ -187,6 +190,31 @@ public class PartnerPageTests(DawraApp app) : IClassFixture<DawraApp>
             await Send(client, "/partner/store", "/partner/store", null, Texts(before.Text("description"), before.Text("description_ar"), before.Text("name_ar")));
             await db.QueryAsync("UPDATE dbo.Business SET image = @image WHERE business_id = @id; SELECT 1 AS done", Ct, Text("@image", before.Text("image"), 100), Int("@id", before.Number("business_id")));
         }
+    }
+
+    [SqlFact]
+    public async Task ABusinessApplicationKeepsWhatWasTyped()
+    {
+        var name = "qa" + Guid.NewGuid().ToString("N")[..12];
+        var visitor = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var created = await Send(visitor, "/register/partner", "/register/partner", null, ("first_name", "Qa"), ("last_name", "Partner"),
+            ("username", name), ("password", "DawraDemo123!"), ("email", name + "@example.test"), ("phone", "01000000098"));
+        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        var client = await SignedIn("partner", name);
+        // The pharmacy type is missing.
+        (string, string)[] form = [("action", "register"), ("type", "Pharmacy"), ("name", "Qa <Pharmacy>"), ("zone", "1"), ("opening", "09:30"), ("closing", "21:15"),
+            ("minutes", "45"), ("phone", "01000000097"), ("description", "Open every day")];
+        var response = await Send(client, "/partner/store", "/partner/store", null, form);
+        var page = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Check the application", page);
+        foreach (var kept in new[] { "value='Pharmacy' required checked", "value='Qa &lt;Pharmacy&gt;'", "<option value='1' selected>", "value='09:30'", "value='21:15'", "value='45'", "value='01000000097'", ">Open every day</textarea>" })
+            Assert.Contains(kept, page);
+
+        response = await Send(client, "/partner/store", "/partner/store", null, [.. form, ("pharmacy", "Community")]);
+        Assert.Equal("/partner/store?result=registered", response.Headers.Location!.ToString());
+        Assert.Contains("Your store was sent for approval.", await client.GetStringAsync(response.Headers.Location));
+        await db.QueryAsync("UPDATE dbo.Business SET status = 'Rejected' WHERE name = 'Qa <Pharmacy>'; SELECT 1 AS done", Ct);
     }
 
     [SqlTheory]

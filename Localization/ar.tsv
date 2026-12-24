@@ -171,7 +171,6 @@ Invalid password length.	طول كلمة المرور غير صحيح.
 Inventory	المخزون
 Issue a voucher	إصدار قسيمة
 Issue voucher	إصدار القسيمة
-It is recorded against your cash payment, so nothing is added to your wallet.	تم تسجيله على دفعك الكاش، فلن يُضاف شيء لمحفظتك.
 It will be added to your wallet balance.	سيُضاف إلى رصيد محفظتك.
 Last four digits	آخر أربعة أرقام
 Last name	اسم العائلة
@@ -233,7 +232,6 @@ Opening	الفتح
 Operations	العمليات
 Order	الطلب
 Order accepted. A rider picks it up as soon as one is free.	تم قبول الطلب. أول مندوب متاح هيستلمه.
-Order cancelled. The refund was recorded.	تم إلغاء الطلب وتسجيل الاسترداد.
 Order discrepancies	فروقات الطلبات
 Order parts	أجزاء الطلب
 Order placed.	تم إرسال طلبك.
@@ -598,7 +596,6 @@ Wallet balance 	رصيد المحفظة
 No vouchers yet	لا توجد قسائم بعد
 Your wallet balance does not cover this total. Go back and pay Cash or by card.	رصيد محفظتك لا يكفي لهذا الإجمالي. ارجع وادفع كاش أو بالبطاقة.
 Products	المنتجات
-Refunded	المبلغ المسترد
 The voucher you used is back in your account, unless it has expired since.	رجعت القسيمة التي استخدمتها إلى حسابك، إلا إذا انتهت صلاحيتها.
 Added to your cart.	تمت الإضافة إلى سلتك.
 Rider rating	تقييم المندوب
@@ -635,7 +632,6 @@ Reference 	الرقم المرجعي
 Awaiting store acceptance	في انتظار قبول المتجر
 The store is preparing your order. Finding a rider	المتجر يحضّر طلبك. جارٍ البحث عن مندوب
 If you cancel, you get back	إذا ألغيت الطلب، تسترد
-. It is recorded against your cash payment, so nothing is added to your wallet.	. يُسجَّل المبلغ على دفعتك النقدية، لذلك لا يُضاف شيء إلى محفظتك.
 . It will be added to your wallet balance.	. يُضاف المبلغ إلى رصيد محفظتك.
 Add your first address to see stores in your area.	أضف أول عنوان لك لترى المتاجر في منطقتك.
 Choose an address to see which businesses can deliver to you.	اختر عنوانًا لترى المتاجر التي توصّل إليك.
@@ -777,3 +773,10 @@ The store could not take this order	لم يتمكن المتجر من قبول �
 The store is too busy right now.	لدى المتجر ضغط كبير الآن.
 The store is closing.	المتجر على وشك الإغلاق.
 The store did not answer in time.	لم يرد المتجر في الوقت المحدد.
+Order cancelled.	تم إلغاء الطلب.
+Refunded to your wallet	عاد إلى محفظتك
+Cancelled, nothing to pay	ملغي، لا تدفع عنه شيئًا
+To pay in cash	المطلوب دفعه كاش
+Paid in cash	المدفوع كاش
+You pay in cash at the door, so cancelling costs nothing.	الدفع كاش عند الاستلام، فلن تدفع شيئًا إذا ألغيت الطلب.
+Choose your photo again, it was not saved.	اختر الصورة مرة أخرى، لم يتم حفظها.

@@ -44,6 +44,7 @@ public class PageBugTests(DawraApp app) : IClassFixture<DawraApp>
     [InlineData("customer", "customer_demo", "/shop/checkout/review", "/shop/cart")]
     [InlineData("customer", "customer_demo", "/shop/checkout/place", "/shop/cart")]
     [InlineData("rider", "rider_demo", "/rider/delivery", "/rider")]
+    [InlineData("partner", "partner_demo", "/partner/reject", "/partner")]
     public async Task OpeningAFormAddressGoesToItsPage(string role, string user, string form, string page)
     {
         var response = await (await SignedIn(role, user)).GetAsync(form);
@@ -138,7 +139,8 @@ public class PageBugTests(DawraApp app) : IClassFixture<DawraApp>
         var name = "QA " + Guid.NewGuid().ToString("N")[..8];
         var client = await SignedIn("partner", "partner_demo");
         var response = await Submit(client, "/partner/manage", "/partner/manage", ("action", "product"), ("name", name), ("category", "QA"), ("price", "5"), ("units", "ten"));
-        Assert.Contains("result=-1", response.Headers.Location!.ToString());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Enter a whole number of units, zero or more.", await response.Content.ReadAsStringAsync());
         Assert.DoesNotContain(name, await client.GetStringAsync("/partner/manage"));
     }
 }

@@ -38,6 +38,9 @@ internal static class Flow
         });
         return $"<ol class='tracker{(status == "Cancelled" ? " cancelled" : "")}' aria-label='Progress: {Encode(status)}'>{string.Concat(steps)}</ol>";
     }
+    // After a mistake a form comes back with what was typed; otherwise it shows what is saved.
+    public static string Kept(HttpContext context, string key, string? saved = null) =>
+        HttpMethods.IsPost(context.Request.Method) && context.Request.Form.TryGetValue(key, out var typed) ? typed.ToString() : saved ?? "";
     public static string Value(object? value) => $"value='{Encode(value)}'";
     public static string EGP(decimal value) => $"EGP {value.ToString("#,0.00", CultureInfo.InvariantCulture)}";
     // A name or description from the database: the Arabic one on Arabic pages when there is one.

@@ -57,6 +57,7 @@ public static partial class Localizer
         (new(@"^Save up to (EGP [\d.,]+)$"), m => $"وفّر حتى {Or(m.Groups[1].Value)}"),
         (new(@"^(\d+) × (EGP [\d.,]+)$"), m => $"{m.Groups[1].Value} × {Or(m.Groups[2].Value)}"),
         (new(@"^Hours (\d\d:\d\d) to (\d\d:\d\d)$"), m => $"من {m.Groups[1].Value} إلى {m.Groups[2].Value}"),
+        (new(@"^Cancel order (\d+)\? This cannot be undone\.$"), m => $"إلغاء الطلب {m.Groups[1].Value}؟ لا يمكن التراجع عن ذلك."),
         (new(@"^Cancel order (\d+)\? This cannot be undone\. (EGP [\d.,]+) will be refunded(\. It .+)$"),
             m => $"إلغاء الطلب {m.Groups[1].Value}؟ لا يمكن التراجع عن ذلك. المبلغ المسترد {Or(m.Groups[2].Value)}{Or(m.Groups[3].Value)}"),
         (new(@"^(.+) is sold out\.?$"), m => $"نفد {m.Groups[1].Value}"),

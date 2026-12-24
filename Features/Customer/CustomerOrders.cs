@@ -61,14 +61,18 @@ internal static class CustomerOrders
         // Order times are written with SQL Server's GETDATE(), so "now" must come from the same clock (the web server may be in another time zone).
         var now = (DateTime)(await db.QueryAsync("SELECT GETDATE() AS now", ct)).Single()["now"]!;
         var content = Link("/shop/orders", "← All orders", "back") + $"<div class='order-title'>{Heading($"Order {id}", Format(order["order_date"]))}{Workspaces.Status(order.Text("status"))}</div>" +
-            Message(ctx, ("cancelled", "Order cancelled. The refund was recorded."), ("feedback", "Feedback submitted. Thank you."), ("rated", "Rider rating submitted. Thank you.")) +
+            Message(ctx, ("cancelled", "Order cancelled."), ("feedback", "Feedback submitted. Thank you."), ("rated", "Rider rating submitted. Thank you.")) +
             "<div class='checkout'><div>";
+        // Cash is paid at the door, so a cancelled part lowers what is still to pay. Other payments go back to the wallet.
+        bool cash = order.Text("payment_method") == "Cash";
+        decimal back = Number(order, "refunded_amount");
         var summary = "<h2>Order summary</h2>" +
                 $"<div class='sum'><span>Products</span> <span>{EGP(parts.Sum(p => Number(p, "total_price")))}</span></div>" +
                 $"<div class='sum'><span>Delivery</span> <span>{EGP(parts.Sum(p => Number(p, "delivery_fee")))}</span></div>" +
                 (Number(order, "discount_amount") > 0 ? $"<div class='sum saving'><span>Voucher</span> <span>−{EGP(Number(order, "discount_amount"))}</span></div>" : "") +
                 $"<div class='sum total'><span>Total · {Encode(order.Text("payment_method"))}</span> <strong>{EGP(Number(order, "total_amount"))}</strong></div>" +
-                (Number(order, "refunded_amount") > 0 ? $"<div class='sum saving'><span>Refunded</span> <span>{EGP(Number(order, "refunded_amount"))}</span></div>" : "") +
+                (back > 0 ? $"<div class='sum saving'><span>{(cash ? "Cancelled, nothing to pay" : "Refunded to your wallet")}</span> <span>{(cash ? "−" : "")}{EGP(back)}</span></div>" : "") +
+                (back > 0 && cash && order.Text("status") != "Cancelled" ? $"<div class='sum total'><span>{(order.Text("status") == "Delivered" ? "Paid in cash" : "To pay in cash")}</span> <strong>{EGP(Number(order, "total_amount") - back)}</strong></div>" : "") +
                 (order.Text("status") == "Cancelled" && Number(order, "discount_amount") > 0 ? "<p class='muted'>The voucher you used is back in your account, unless it has expired since.</p>" : "");
         foreach (var part in parts)
         {
@@ -94,10 +98,11 @@ internal static class CustomerOrders
         if (order.Text("status") is not ("Cancelled" or "Delivered") && parts.Count > 0 && parts.All(p => p.Text("status") is not ("Picked Up" or "Delivered")))
         {
             // Cancel_Order refunds everything that was paid and not yet refunded (h_CancelOrder); the payment amount equals the order total.
-            var refund = EGP(Math.Max(Number(order, "total_amount") - Number(order, "refunded_amount"), 0));
-            var destination = order.Text("payment_method") == "Cash" ? "It is recorded against your cash payment, so nothing is added to your wallet." : "It will be added to your wallet balance.";
-            content += Panel("Cancel order", $"<p>If you cancel, you get back <strong>{refund}</strong>. {destination}</p>" +
-                html.Post(ctx, $"/shop/orders/{id}", Hidden("action", "cancel"), "Cancel order", $"Cancel order {id}? This cannot be undone. {refund} will be refunded. {destination}"));
+            var refund = EGP(Math.Max(Number(order, "total_amount") - back, 0));
+            const string destination = "It will be added to your wallet balance.";
+            content += Panel("Cancel order", (cash ? "<p>You pay in cash at the door, so cancelling costs nothing.</p>" : $"<p>If you cancel, you get back <strong>{refund}</strong>. {destination}</p>") +
+                html.Post(ctx, $"/shop/orders/{id}", Hidden("action", "cancel"), "Cancel order",
+                    $"Cancel order {id}? This cannot be undone." + (cash ? "" : $" {refund} will be refunded. {destination}")));
         }
         var addresses = await db.QueryAsync("SELECT * FROM dbo.h_MyAddresses(@id) WHERE zone_name=@zone ORDER BY description", ct,
             Int("@id", UserId(ctx)), Text("@zone", order.Text("zone_name"), 50));

@@ -71,7 +71,7 @@ internal static class PartnerMenu
             html.Post(c, Path, Hidden("action", "availability") + id + Hidden("available", on ? "0" : "1"), on ? "On the menu" : "Paused", formClass: "switch", on: on) + "</div>";
     }
 
-    private static async Task<IResult> Editor(HttpContext c, Html html, Database db, int? id)
+    private static async Task<IResult> Editor(HttpContext c, Html html, Database db, int? id, string? error = null)
     {
         if (!db.IsConfigured) return Unavailable(c, html);
         if (await Business(c, db) is not { } business || business.Text("status") == "Rejected") return Results.Redirect("/partner/store");
@@ -83,19 +83,20 @@ internal static class PartnerMenu
         var fields = Hidden("action", "product") + (id is null ? "" : Hidden("product", id)) +
             $"<div class='editor-photo'>{Photos.Picker(Shop.Plate(product ?? [], "plate large", lazy: false), "round", 800, 800)}<p class='muted'>A square photo from above looks best.</p></div>" +
             "<div class='editor-fields'><div class='pair'>" +
-            Input("Name in English", "name", 100, extra: "dir='ltr' lang='en' " + Value(product?.Text("product_name"))) +
-            Input("Name in Arabic", "name_ar", 100, required: false, extra: "dir='rtl' lang='ar' " + Value(product?.Text("product_name_ar"))) +
-            Area("Description in English", "description", product?.Text("description"), "dir='ltr' lang='en'") +
-            Area("Description in Arabic", "description_ar", product?.Text("description_ar"), "dir='rtl' lang='ar'") +
-            Input("Menu section", "category", 50, extra: "list='sections' autocomplete='off' " + Value(product is null ? "" : Localizer.Text(c, product.Text("category")))) +
+            Input("Name in English", "name", 100, extra: "dir='ltr' lang='en' " + Value(Kept(c, "name", product?.Text("product_name")))) +
+            Input("Name in Arabic", "name_ar", 100, required: false, extra: "dir='rtl' lang='ar' " + Value(Kept(c, "name_ar", product?.Text("product_name_ar")))) +
+            Area("Description in English", "description", Kept(c, "description", product?.Text("description")), "dir='ltr' lang='en'") +
+            Area("Description in Arabic", "description_ar", Kept(c, "description_ar", product?.Text("description_ar")), "dir='rtl' lang='ar'") +
+            Input("Menu section", "category", 50, extra: "list='sections' autocomplete='off' " + Value(Kept(c, "category", product is null ? "" : Localizer.Text(c, product.Text("category"))))) +
             $"<datalist id='sections'>{string.Concat(products.Select(p => Localizer.Text(c, p.Text("category"))).Distinct().Select(s => $"<option value='{Encode(s)}'></option>"))}</datalist>" +
-            (id is null ? Input("Units in stock", "units", type: "number", extra: "min='0' max='100000' value='10'") : "") +
-            Input("Price (EGP)", "price", type: "number", extra: "min='0.01' step='0.01' " + Value(Money("price"))) +
-            Input("Discount (EGP), up to half the price", "discount", type: "number", required: false, extra: "min='0' step='0.01' " + Value(Money("discount_amount"))) + "</div></div>";
+            (id is null ? Input("Units in stock", "units", type: "number", extra: "min='0' max='100000' " + Value(Kept(c, "units", "10"))) : "") +
+            Input("Price (EGP)", "price", type: "number", extra: "min='0.01' step='0.01' " + Value(Kept(c, "price", Money("price")))) +
+            Input("Discount (EGP), up to half the price", "discount", type: "number", required: false, extra: "min='0' step='0.01' " + Value(Kept(c, "discount", Money("discount_amount")))) + "</div></div>";
         var content = Link(Path, "← Menu", "back") + $"<div class='page-bar'><h1>{Encode(title)}</h1>{(product is null ? "" : Controls(c, html, product, $"{Path}/{id}"))}</div>" +
-            Message(c, ("saved", "Changes saved.")) +
+            Message(c, ("saved", "Changes saved.")) + Notice(error) +
+            Notice(error is not null && c.Request.Form.Files.Any(file => file.Length > 0) ? "Choose your photo again, it was not saved." : null) +
             html.Post(c, Path, fields, id is null ? "Add to the menu" : "Save product", formClass: "editor");
-        return html.Page(c, title, content);
+        return html.Page(c, title, content, error is null ? 200 : 400);
     }
 
     internal static string Area(string label, string name, string? value, string extra = "") =>
@@ -134,21 +135,22 @@ internal static class PartnerMenu
                 return Done(Path, -1, "saved", "product");
         }
 
-        back = id is null ? Path + "/new" : $"{Path}/{id}";
+        // A mistake brings the form back with everything that was typed.
+        Task<IResult> Again(string about, int code = -1) => Editor(c, html, db, id, Messages.For(about, code));
         // An empty box means no units yet; anything else must be a whole number.
         int stock = 0;
-        if (id is null && f.Field("units").Length > 0 && !(int.TryParse(f.Field("units"), out stock) && stock >= 0)) return Done(back, -1, "saved", "inventory");
+        if (id is null && f.Field("units").Length > 0 && !(int.TryParse(f.Field("units"), out stock) && stock >= 0)) return await Again("inventory");
         decimal discount = 0;
-        if (f.Field("discount").Length > 0 && !Amount(f.Field("discount"), out discount)) return Done(back, -1, "saved", "discount");
+        if (f.Field("discount").Length > 0 && !Amount(f.Field("discount"), out discount)) return await Again("discount");
         if (!f.Size("name", 100) || !f.Size("description", 255, true) || !f.Size("name_ar", 100, true) || !f.Size("description_ar", 255, true) ||
-            !f.Size("category", 50) || !Amount(f.Field("price"), out var price) || price <= 0) return Done(back, -1, "saved", "product");
-        if (discount > price / 2) return Done(back, -1, "saved", "discount");
+            !f.Size("category", 50) || !Amount(f.Field("price"), out var price) || price <= 0) return await Again("product");
+        if (discount > price / 2) return await Again("discount");
         var section = Localizer.English(f.Field("category"), (await Products(c, db)).Select(p => p.Text("category")));
         int code = await db.ExecuteAsync("dbo.Upsert_Product", ct, Int("@business_id", business.Number("business_id")), Id("@product_id", id),
             Text("@name", f.Field("name"), 100), Text("@description", f.Field("description"), 255), Text("@category", section, 50),
             Money("@price", price), Money("@discount", discount), Flag("@is_available", product?.Flag("is_available") ?? true),
             Id("@stock", id is null ? stock : null), Flag("@arabic", true), Text("@name_ar", f.Field("name_ar"), 100), Text("@description_ar", f.Field("description_ar"), 255));
-        if (code != 0) return Done(back, code, "saved", "product");
+        if (code != 0) return await Again("product", code);
         id ??= (await Products(c, db)).Max(p => p.Number("product_id"));
         // The product is saved by now, so a photo that cannot be used is reported on the product's own page.
         code = await Photos.SaveAsync(c, db, f.Files["photo"], id);

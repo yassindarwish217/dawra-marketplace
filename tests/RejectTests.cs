@@ -1,5 +1,9 @@
+using System.Net;
+using System.Text.RegularExpressions;
 using Marketplace;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using static Marketplace.Database;
 using static Marketplace.Flow;
@@ -113,5 +117,103 @@ public class RejectTests
             Assert.Equal((10, 10), (await Stock(food), await Stock(pharmacy)));
         }
         await Hide(food, pharmacy);
+    }
+}
+
+// The same story on the pages: the customer pays cash, the store rejects, and both sides read what happened.
+public class RejectPageTests(DawraApp app) : IClassFixture<DawraApp>
+{
+    private const string Password = "DawraDemo123!";
+    private static readonly CancellationToken Ct = CancellationToken.None;
+    private readonly Database db = new(new ConfigurationBuilder().AddInMemoryCollection(
+        new Dictionary<string, string?> { ["ConnectionStrings:Marketplace"] = SqlDatabase.Connection }).Build());
+
+    private static string Token(string html) => WebUtility.HtmlDecode(Regex.Match(html, "name='__RequestVerificationToken' value='([^']+)'").Groups[1].Value);
+
+    private static async Task<HttpResponseMessage> Send(HttpClient client, string page, string action, params (string Key, string Value)[] fields) =>
+        await client.PostAsync(action, new FormUrlEncodedContent(fields.Append(("__RequestVerificationToken", Token(await client.GetStringAsync(page))))
+            .Select(field => KeyValuePair.Create(field.Item1, field.Item2))));
+
+    private async Task<Row> One(string sql, params Microsoft.Data.SqlClient.SqlParameter[] p) => (await db.QueryAsync(sql, Ct, p)).Single();
+
+    private async Task<(int Id, HttpClient Client, string Dish, int Product)> Shopper()
+    {
+        var name = "qa" + Guid.NewGuid().ToString("N")[..16];
+        var access = new AccountAccess(db, new PasswordHasher<string>(), NullLogger<AccountAccess>.Instance);
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Customer_Register", Ct, Text("@first_name", "Qa", 30), Text("@middle_name", null, 30), Text("@last_name", "Shopper", 30),
+            Text("@username", name, 30), Text("@password_hash", access.Hash(name, Password), 256), Text("@email", name + "@example.test", 100), Text("@phone", null, 11), Date("@dob", null)));
+        int customer = (await One("SELECT user_id FROM dbo.Users WHERE username = @n", Text("@n", name, 30))).Number("user_id");
+        Assert.Equal(0, await db.ExecuteAsync("dbo.Add_Customer_Address", Ct, Int("@customer_id", customer), Text("@description", "1 Road 9", 150), Int("@zone_id", 1)));
+        var dish = "Qa " + Guid.NewGuid().ToString("N")[..10];
+        int product = (await One("""
+            INSERT INTO dbo.Product (name, price, discount_amount, category, is_available, stock, business_id) VALUES (@dish, 40, 0, 'Drinks', 1, 10, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS INT) AS id
+            """, Text("@dish", dish, 100))).Number("id");
+        var client = await app.SignedInAsync("customer", name);
+        await Send(client, "/shop/cards", "/shop/cart", ("action", "add"), ("product_id", product.ToString()), ("quantity", "2"));
+        return (customer, client, dish, product);
+    }
+
+    [SqlFact]
+    public async Task TheStoreRejectsAndTheCustomerReadsWhy()
+    {
+        var (customer, client, dish, product) = await Shopper();
+        var review = await (await Send(client, "/shop/cart", "/shop/checkout/review", ("method", "Cash"))).Content.ReadAsStringAsync();
+        var quote = WebUtility.HtmlDecode(Regex.Match(review, "name='quote' value='([^']+)'").Groups[1].Value);
+        Assert.StartsWith("/shop/orders", (await Send(client, "/shop/cart", "/shop/checkout/place", ("quote", quote))).Headers.Location!.ToString());
+        var part = await One("SELECT s.suborder_id, s.order_id FROM dbo.SubOrder s JOIN dbo.Orders o ON o.order_id = s.order_id JOIN dbo.Cart c ON c.cart_id = o.cart_id WHERE c.customer_id = @c", Int("@c", customer));
+        string order = $"/shop/orders/{part.Number("order_id")}", id = part.Number("suborder_id").ToString();
+        Assert.Contains("You pay in cash at the door, so cancelling costs nothing.", await client.GetStringAsync(order));
+
+        var partner = await app.SignedInAsync("partner", "partner_demo");
+        Assert.Contains($"value='{product}' required><span>{dish} is sold out</span>", await partner.GetStringAsync("/partner"));
+        var wrong = await Send(partner, "/partner", "/partner/reject", ("suborder_id", id), ("reason", "because"));
+        Assert.Contains("Choose why you are rejecting this order.", await partner.GetStringAsync(wrong.Headers.Location));
+        var rejected = await Send(partner, "/partner", "/partner/reject", ("suborder_id", id), ("reason", product.ToString()));
+        Assert.Contains("Order rejected. The customer can see why.", await partner.GetStringAsync(rejected.Headers.Location));
+        var again = await Send(partner, "/partner", "/partner/reject", ("suborder_id", id), ("reason", "Too busy"));
+        Assert.Contains("This order is not new anymore, so it cannot be rejected.", await partner.GetStringAsync(again.Headers.Location));
+
+        var page = await client.GetStringAsync(order);
+        Assert.Contains($"<span>{dish} is sold out.</span>", page);
+        // Nobody paid anything yet, so nothing is "refunded".
+        Assert.Contains("Cancelled, nothing to pay", page);
+        Assert.DoesNotContain("Refunded", page);
+        await client.GetAsync("/lang/ar");
+        page = await client.GetStringAsync(order);
+        Assert.Contains($"نفد {dish}", page);
+        Assert.Contains("لم يتمكن المتجر من قبول هذا الطلب", page);
+    }
+
+    [SqlFact]
+    public async Task AnAdminReadsAboutTheBusinessAndNotAboutAnOrder()
+    {
+        var admin = await app.SignedInAsync("admin", "admin_demo");
+        var late = await Send(admin, "/admin/manage", "/admin/approval", ("business_id", "1"), ("action", "reject"));
+        Assert.Contains("This business is no longer waiting for approval.", await admin.GetStringAsync(late.Headers.Location));
+    }
+
+    [SqlFact]
+    public async Task AClosedStoreIsNamedInTheCartBeforeTheReview()
+    {
+        var (_, client, _, product) = await Shopper();
+        // A store that opens in an hour. The product moves there, so no other test finds its store closed.
+        int store = (await One("""
+            INSERT INTO dbo.Users (first_name, last_name, username, password_hash, email) VALUES ('Qa', 'Owner', LEFT(CONCAT('qa', NEWID()), 30), REPLICATE('x', 84), CONCAT(NEWID(), '@example.test'));
+            DECLARE @owner INT = SCOPE_IDENTITY(), @now TIME = CAST(GETDATE() AS TIME);
+            INSERT INTO dbo.Partner (partner_id) VALUES (@owner);
+            INSERT INTO dbo.Business (name, opening_hour, closing_hour, expected_delivery_time, status, partner_id, zone_id)
+            VALUES ('Qa closed store', DATEADD(HOUR, 1, @now), DATEADD(HOUR, 2, @now), 30, 'Active', @owner, 1);
+            DECLARE @store INT = SCOPE_IDENTITY();
+            UPDATE dbo.Product SET business_id = @store WHERE product_id = @p;
+            SELECT @store AS id
+            """, Int("@p", product))).Number("id");
+        try
+        {
+            Assert.Matches("Closed, opens at [0-9]{2}:[0-9]{2}", await client.GetStringAsync("/shop/cart"));
+            var review = await Send(client, "/shop/cart", "/shop/checkout/review", ("method", "Cash"));
+            Assert.Equal("/shop/cart?result=-4&about=checkout", review.Headers.Location!.ToString());
+        }
+        finally { await db.QueryAsync("UPDATE dbo.Business SET status = 'Rejected' WHERE business_id = @b; SELECT 1 AS done", Ct, Int("@b", store)); }
     }
 }

@@ -1,6 +1,11 @@
 using System.Net;
+using Marketplace;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Dawra.Tests;
@@ -13,6 +18,20 @@ public sealed class DawraApp : WebApplicationFactory<Program>
         builder.UseSetting("Database:AutoMigrate", "false");
         builder.UseSetting("Orders:BackgroundWork", "false");
         builder.UseSetting("ConnectionStrings:Marketplace", SqlDatabase.Available ? SqlDatabase.Connection : "");
+    }
+
+    // A ready session cookie, because the sign-in form allows only a few tries a minute from one address.
+    public async Task<HttpClient> SignedInAsync(string role, string username)
+    {
+        using var scope = Services.CreateScope();
+        var principal = await scope.ServiceProvider.GetRequiredService<AccountAccess>().AuthenticateAsync(username, "DawraDemo123!", char.ToUpperInvariant(role[0]) + role[1..], CancellationToken.None);
+        Assert.NotNull(principal);
+        var options = Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CookieAuthenticationDefaults.AuthenticationScheme);
+        var ticket = new AuthenticationTicket(principal, new AuthenticationProperties
+            { IssuedUtc = DateTimeOffset.UtcNow, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1) }, CookieAuthenticationDefaults.AuthenticationScheme);
+        var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("Cookie", $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}");
+        return client;
     }
 }
 

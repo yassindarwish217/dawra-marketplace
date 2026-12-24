@@ -148,7 +148,8 @@ public static partial class Shop
     private static string Problem(Row row) =>
         !row.Flag("is_available") ? "<p class='status'>Not available now. Remove it to check out.</p>" :
         row.Number("stock") == 0 ? "<p class='status'>Sold out. Remove it to check out.</p>" :
-        row.Number("stock") < row.Number("quantity") ? $"<p class='status'>Only {row.Number("stock")} left</p>" : "";
+        row.Number("stock") < row.Number("quantity") ? $"<p class='status'>Only {row.Number("stock")} left</p>" :
+        !row.Flag("is_open") ? $"<p class='status'>Closed, opens at {Format(row["opening_hour"])}</p>" : "";
 
     private static string CartLine(HttpContext ctx, Row row, string action = "", string problem = "") => $"""
         <article class='line'>
@@ -291,6 +292,9 @@ public static partial class Shop
         var (items, subtotal, fee, discount) = await ReadQuote(ctx, db, cart, voucher);
         if (subtotal > 99999999.99m) return Done("/shop/cart", -11, "placed", "checkout");
         if (items.Count == 0) return Done("/shop/cart", -9, "placed", "checkout");
+        // The cart names each of these beside its item, so say it before the review and not after "Place order".
+        if (items.Any(i => !i.Flag("is_available") || !i.Flag("is_open"))) return Done("/shop/cart", -4, "placed", "checkout");
+        if (items.Any(i => i.Number("stock") < i.Number("quantity"))) return Done("/shop/cart", -6, "placed", "checkout");
         var groups = items.GroupBy(r => r.Number("business_id")).ToArray();
         var total = subtotal + fee * groups.Length - discount;
         if (total > 99999999.99m) return Done("/shop/cart", -11, "placed", "checkout");

@@ -175,8 +175,8 @@ internal static class PartnerHome
         var form = await context.Request.ReadFormAsync(ct);
         // The reason is the number of the product that ran out, or one of the fixed texts, which the procedure checks.
         bool soldOut = Positive(form["reason"], out int product);
-        if (!Positive(form["suborder_id"], out int id)) return Done("/partner", -1, "rejected");
+        if (!Positive(form["suborder_id"], out int id)) return Done("/partner", -1, "rejected", "order-rejected");
         return Done("/partner", await db.ExecuteAsync("dbo.Reject_SubOrder", ct, Int("@suborder_id", id), Int("@partner_id", UserId(context)),
-            Text("@reason", soldOut ? "Sold out" : form["reason"].ToString(), 20), Id("@product_id", soldOut ? product : null)), "rejected");
+            Text("@reason", soldOut ? "Sold out" : form["reason"].ToString(), 20), Id("@product_id", soldOut ? product : null)), "rejected", "order-rejected");
     }
 }

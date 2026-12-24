@@ -697,7 +697,8 @@ RETURN
            CAST(avg(o.total_amount) as DECIMAL(10,2)) as avg_order_total,
            CAST(isnull(sum(o.price), 0) * 0.10 as DECIMAL(10,2)) as platform_commission
     from Zone z
-    left join (select od.order_id, od.zone_id, od.total_amount,
+    left join (select od.order_id, od.zone_id,
+                      od.total_amount - isnull((select refunded_amount from Payment where order_id = od.order_id), 0) as total_amount,
                       (select sum(s.total_price) from SubOrder s
                        where s.order_id = od.order_id and s.status <> 'Cancelled') as price
                from Orders od
@@ -2103,7 +2104,8 @@ RETURN
            p.price - p.discount_amount as unit_price,
            ci.quantity * (p.price - p.discount_amount) as line_total,
            p.stock,
-           CASE WHEN p.is_available = 1 and b.status = 'Active' THEN 1 ELSE 0 END as is_available
+           CASE WHEN p.is_available = 1 and b.status = 'Active' THEN 1 ELSE 0 END as is_available,
+           dbo.h_IsBusinessOpen(b.opening_hour, b.closing_hour, CAST(GETDATE() as TIME)) as is_open, b.opening_hour
     from CartItem ci
     inner join Product p on p.product_id = ci.product_id
     inner join Business b on b.business_id = p.business_id
