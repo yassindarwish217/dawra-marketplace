@@ -169,6 +169,7 @@ internal static class CustomerOrders
             Message(ctx, ("saved", "Address updated."), ("added", "Address added and made active."),
                 ("deleted", "Address deleted."), ("active", "Active address changed."));
         if (addresses.Count == 0) content += "<p>Add your first address to see stores in your area.</p>";
+        content += "<div class='places'>";
         foreach (var address in addresses.OrderByDescending(a => a.Flag("is_active")))
         {
             var id = Hidden("address_id", address.Number("address_id"));
@@ -182,7 +183,7 @@ internal static class CustomerOrders
                     Select("Zone", "zone_id", Options(zones, "zone_id", "zone_name"), address.Text("zone_id")), "Save changes") +
                 "</details>");
         }
-        content += Panel("Add an address", html.Post(ctx, "/customer/address", Hidden("action", "add") +
+        content += "</div>" + Panel("Add an address", html.Post(ctx, "/customer/address", Hidden("action", "add") +
             Input("New address", "description", 150) + Select("Zone", "zone_id", Options(zones, "zone_id", "zone_name")), "Add address"));
         return html.Page(ctx, "Saved addresses", content);
     }

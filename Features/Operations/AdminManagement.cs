@@ -34,7 +34,7 @@ internal static class AdminManagement
             ORDER BY u.username
             """, c.RequestAborted, Text("@search", search?.Trim(), 100));
         return html.Page(c, "User directory", Heading("User directory", "Find an account by name or username.") +
-            "<form class='panel' method='get'>" + Input("Search", "search", 100, "search", false, Value(search)) +
+            "<form class='filter-bar' method='get'>" + Input("Search", "search", 100, "search", false, Value(search)) +
             "<button>Find users</button></form>" + Link("/admin/manage#blacklist-a-customer", "Manage customer access") +
             Link("/admin/manage#create-an-admin", "Create an admin") +
             Table("Accounts", users, ("username","Username"), ("display_name","Name"), ("user_role","Role"), ("account_status","Access")));
@@ -72,7 +72,7 @@ internal static class AdminManagement
                 ("create-admin", "Admin account created."), ("assign", "Zone Admin assigned.")) +
             (super ? JumpLinks("Business profiles", "Suspend a business", "Suspended businesses", "Issue a voucher", "Blacklist a customer", "Delivery zones", "Create an admin")
                    : JumpLinks("Business profiles", "Suspend a business", "Issue a voucher", "Blacklist a customer", "Delivery zones")) +
-            "<form method='get' class='panel'>" + Filter("Status", "status", status, "Pending", "Active", "Suspended", "Rejected") +
+            "<form method='get' class='filter-bar'>" + Filter("Status", "status", status, "Pending", "Active", "Suspended", "Rejected") +
             Filter("Type", "type", type, "Restaurant", "Pharmacy") + "<button type='submit'>Filter businesses</button></form>" +
             Table("Business profiles", businesses, ("business_name", "Business"), ("business_type", "Type"), ("zone_name", "Zone"),
                 ("partner_name", "Partner"), ("status", "Status"), ("opening_hour", "Opening"), ("closing_hour", "Closing")) +

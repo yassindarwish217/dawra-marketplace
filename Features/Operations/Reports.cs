@@ -39,7 +39,7 @@ internal static class Reports
             return new(from, to, day);
         }
 
-        public string Filter(bool daily = false) => "<form method='get' class='panel'>" +
+        public string Filter(bool daily = false) => "<form method='get' class='filter-bar'>" +
             Input("From", "from", type: "date", extra: Value(From.ToString("yyyy-MM-dd"))) +
             Input("Through", "to", type: "date", extra: Value(To.ToString("yyyy-MM-dd"))) +
             (daily ? Input("Revenue day", "day", type: "date", extra: Value(Day.ToString("yyyy-MM-dd"))) : "") +

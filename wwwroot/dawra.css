@@ -86,9 +86,13 @@ label { display: grid; gap: 6px; min-width: 0; font-size: .92rem; font-weight: 6
 input, select, textarea, button { font-family: inherit; }
 input:not([type='hidden'], [type='checkbox'], [type='radio']), select, textarea { width: 100%; min-width: 0; min-height: 48px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--line) 60%, var(--muted)); border-radius: 12px;
   background: var(--card); color: var(--ink); font-size: 1rem; font-weight: 400; }
+select { -webkit-appearance: none; appearance: none; padding-inline-end: 38px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-size: 6px 6px; background-repeat: no-repeat; background-position: right 21px center, right 15px center; }
+[dir='rtl'] select { background-position: left 15px center, left 21px center; }
 input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; margin: 0; accent-color: var(--good); }
 ::placeholder { color: var(--muted); opacity: 1; }
 .panel > form, .auth form, .add-form, details form, .summary form { display: grid; gap: 14px; }
+.panel > form { max-width: 520px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 
 /* Header, and the menu that moves to the bottom of a phone */
@@ -130,6 +134,7 @@ input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; margin:
 .address .icon { width: 20px; height: 20px; color: var(--muted); }
 .address-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .address-text strong { color: var(--ink); }
+.address.still { margin-bottom: 14px; }
 .change { flex: none; color: var(--good); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .finder { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; margin-top: 8px; }
 .finder .search { grid-area: 1 / 1; }
@@ -302,6 +307,7 @@ form:has([name='method']):not(:has([value='Card']:checked)) label:has(select[nam
 .account-links small { display: block; color: var(--muted); }
 .log-out { margin-top: 8px; }
 .account .order-list { margin-top: 10px; }
+.places { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 18px; margin-bottom: 18px; align-items: start; }
 .tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-top: 12px; }
 .ticket { display: grid; gap: 2px; padding: 16px 20px; border: 2px dashed var(--line); border-radius: 16px; }
 .ticket small { color: var(--muted); }
@@ -358,6 +364,11 @@ main:has(.auth) { display: grid; align-items: center; }
 .metric span { display: block; color: var(--muted); font-size: .9rem; line-height: 1.35; }
 .metric strong { display: block; margin-top: 4px; font-size: 1.55rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 h2 + .metric-grid { margin-top: 12px; }
+.panel + .metric-grid { margin-top: 18px; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 22px; padding: 16px 18px; border-radius: 16px; background: var(--soft); }
+.filter-bar label { flex: 1 1 180px; max-width: 320px; }
+.filter-bar button { background: var(--ink); color: var(--page); }
+.filter-bar + .actions { margin-bottom: 22px; }
 .role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; margin-top: 12px; }
 .role-grid .panel .actions { margin-top: 14px; }
 .kitchen-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 12px; align-items: start; }
@@ -391,7 +402,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .inventory form:has([name='units']) { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .inventory form:has([value='availability']) button { background: var(--soft); color: var(--ink); }
 .bar { display: grid; grid-template-columns: minmax(130px, 1fr) 3fr auto; align-items: center; gap: 16px; padding-block: 6px; }
-.bar meter { width: 100%; height: 18px; }
+.bar meter { -webkit-appearance: none; appearance: none; width: 100%; height: 14px; border-radius: 9px; overflow: hidden; background: var(--soft); }
 .bar meter::-webkit-meter-bar { background: var(--soft); border: 0; border-radius: 9px; }
 .bar meter::-webkit-meter-optimum-value { background: var(--good); border-radius: 9px; }
 
@@ -508,6 +519,7 @@ tbody tr:last-child td { border-bottom: 0; }
 
   .metric-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
   .metric strong { font-size: 1.3rem; }
+  .filter-bar label { flex-basis: 130px; }
   .kitchen-board { grid-template-columns: minmax(0, 1fr); }
   .board-column { min-height: 0; }
   .bar { grid-template-columns: 1fr auto; gap: 4px 12px; }
