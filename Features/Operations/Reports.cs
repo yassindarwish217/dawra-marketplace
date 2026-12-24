@@ -64,7 +64,7 @@ internal static class Reports
         var sales = await db.QueryAsync("SELECT * FROM dbo.BusinessSalesReport(@id, @from, @to) ORDER BY revenue_per_product DESC, product_name",
             ct, Int("@id", id), Date("@from", period.From), Date("@to", period.To));
         var ratings = await db.QueryAsync("SELECT * FROM dbo.BusinessFeedbackOverview(@id)", ct, Int("@id", id));
-        return html.Page(c, "Business performance", Heading("Partner", "Business performance", business.Text("business_name")) + period.Filter() +
+        return html.Page(c, "Business performance", Heading("Business performance", business.Text("business_name")) + period.Filter() +
             "<div class='metric-grid'>" +
             Workspaces.Metric("Units sold", sales.Sum(r => r.Number("units_sold")).ToString()) +
             Workspaces.Metric("Gross product sales", EGP(sales.Sum(r => Number(r, "revenue_per_product")))) + "</div>" +
@@ -91,7 +91,7 @@ internal static class Reports
             GROUP BY CONVERT(char(10), d.delivered_at, 23) ORDER BY day_label
             """, ct, Int("@id", id), Date("@from", period.From), Date("@to", period.To));
         var times = history.Where(r => r.GetValueOrDefault("tracking_time") is not null).Select(r => r.Number("tracking_time")).ToList();
-        return html.Page(c, "My performance", Heading("Rider", "My performance", "Earnings, completed deliveries and customer ratings") + period.Filter() +
+        return html.Page(c, "My performance", Heading("My performance", "Earnings, completed deliveries and customer ratings") + period.Filter() +
             Chart("Daily earnings", daily, "day_label", "earnings", true) +
             (times.Count > 0 ? Workspaces.Metric("Average tracked minutes", times.Average().ToString("0.0")) : "") +
             Table("Delivery earnings", earnings, ("completed_deliveries", "Completed"), ("total_delivery_fees", "Delivery fees (EGP)"),
@@ -123,7 +123,7 @@ internal static class Reports
             WHERE dbo.h_IsSuperAdmin(@id) = 1 OR a.admin_id = @id ORDER BY a.audit_id DESC
             """, ct, Int("@id", UserId(c)));
         var ratings = await db.QueryAsync("SELECT * FROM dbo.BusinessRatingsSummary ORDER BY CASE WHEN avg_rating IS NULL THEN 1 ELSE 0 END, avg_rating DESC, business_name", ct);
-        return html.Page(c, "Platform reports", Heading("Admin", "Platform reports", "Compare zones, revenue, rider performance and the marketplace catalog.") + period.Filter(true) +
+        return html.Page(c, "Platform reports", Heading("Platform reports", "Compare zones, revenue, rider performance and the marketplace catalog.") + period.Filter(true) +
             Chart("Orders by zone", zones, "zone_name", "number_of_orders", false) +
             Table("Zone comparison · order metrics for selected period", zones, ("zone_name", "Zone"), ("business_count", "Active businesses"),
                 ("number_of_orders", "Orders"), ("avg_order_total", "Average order (EGP)"), ("platform_commission", "Commission (EGP)"),

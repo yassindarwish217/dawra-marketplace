@@ -33,7 +33,7 @@ internal static class AdminManagement
             WHERE @search IS NULL OR CHARINDEX(@search,u.username)>0 OR CHARINDEX(@search,u.first_name+' '+u.last_name)>0
             ORDER BY u.username
             """, c.RequestAborted, Text("@search", search?.Trim(), 100));
-        return html.Page(c, "User directory", Heading("Admin", "User directory", "Find an account by name or username.") +
+        return html.Page(c, "User directory", Heading("User directory", "Find an account by name or username.") +
             "<form class='panel' method='get'>" + Input("Search", "search", 100, "search", false, Value(search)) +
             "<button>Find users</button></form>" + Link("/admin/manage#blacklist-a-customer", "Manage customer access") +
             Link("/admin/manage#create-an-admin", "Create an admin") +
@@ -66,7 +66,7 @@ internal static class AdminManagement
         string Form(string action, string fields, string label, string? confirm = null) => html.Post(c, Path, Hidden("action", action) + fields, label, confirm);
         string Filter(string label, string key, string selected, params string[] values) =>
             Select(label, key, new[] { ("All", "All") }.Concat(values.Select(v => (v, v))), selected.Length == 0 ? "All" : selected);
-        var content = Heading(profile.Text("role"), "Marketplace management", "Business profiles, customer access and delivery zones") +
+        var content = Heading("Marketplace management", "Business profiles, customer access and delivery zones") +
             Message(c, ("suspend", "Business suspended."), ("reinstate", "Business reinstated."), ("issue", "Voucher issued."),
                 ("blacklist", "Customer blacklisted."), ("lift", "Blacklist lifted."), ("zone", "Zone created."), ("fee", "Delivery fee updated."),
                 ("create-admin", "Admin account created."), ("assign", "Zone Admin assigned.")) +

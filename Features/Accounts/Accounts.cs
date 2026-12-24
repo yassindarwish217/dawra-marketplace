@@ -37,44 +37,71 @@ public static class Accounts
         }).RequireAuthorization();
     }
 
-    private static IResult Landing(HttpContext context, Html html)
+    private static async Task<IResult> Landing(HttpContext context, Html html, Database db)
     {
         if (context.User.Identity?.IsAuthenticated == true) return Results.Redirect(context.User.IsInRole("Customer") ? "/shop" : "/home");
 
         var descriptions = new Dictionary<string, string>
         {
-            ["Customer"] = "Shop nearby restaurants and pharmacies. Follow your order to the door.",
-            ["Partner"] = "List your business, run your catalog, and see what’s selling.",
-            ["Rider"] = "Go available, manage deliveries, and track your earnings.",
-            ["Admin"] = "Review businesses, manage zones, and monitor marketplace activity."
+            ["Customer"] = "Order food and pharmacy items to your door.",
+            ["Partner"] = "Sell your menu and follow your kitchen.",
+            ["Rider"] = "Deliver nearby and see your earnings.",
+            ["Admin"] = "Run the areas, stores and reports."
         };
         var back = ReturnQuery(context.Request.Query["ReturnUrl"]);
         var cards = string.Concat(Roles.Select(role =>
         {
             var slug = role.ToLowerInvariant();
-            return $"<article class='role-card {slug}' aria-labelledby='{slug}-title'>" +
-                $"<span class='role-icon' aria-hidden='true'><i></i></span><h3 id='{slug}-title'>{role}</h3>" +
-                $"<p>{descriptions[role]}</p><div class='actions'>" + Link($"/login/{slug}{back}", "Log in", "button") +
+            return $"<article class='role-card' aria-labelledby='{slug}-title'><h3 id='{slug}-title'>{role}</h3>" +
+                $"<p>{descriptions[role]}</p><div class='actions'>" + Link($"/login/{slug}{back}", "Log in") +
                 (role == "Admin" ? "" : Link($"/register/{slug}", "Register", "text-link")) + "</div></article>";
         }));
+        string[] plates = ["koshary", "margherita", "salmon-roll", "mixed-grill", "rice-pudding"];
         return html.Page(context, "Local delivery marketplace", $"""
             <section class='hero' aria-labelledby='hero-title'>
               <div class='hero-copy'>
-                <p class='eyebrow'>Local delivery · Cairo</p>
-                <h1 id='hero-title'>Your neighborhood,<br><em>delivered.</em></h1>
-                <p class='hero-description'>From hot koshary to pharmacy essentials, get what you need from stores around the corner.</p>
-                <div class='hero-actions'>
-                  <a class='button' href='/login/customer{back}'>Start shopping <span aria-hidden='true'>↗</span></a>
-                  <a class='hero-link' href='/register/customer'>Create an account</a>
+                <h1 id='hero-title'>Your neighborhood, delivered.</h1>
+                <p>From hot koshary to pharmacy essentials, get what you need from stores around the corner.</p>
+                <div class='actions'>
+                  <a class='button big' href='/login/customer{back}'>Start shopping</a>
+                  <a class='text-link' href='/register/customer'>Create an account</a>
                 </div>
               </div>
-              <div class='hero-media'>
-                <img src='/images/courier.jpg' width='1200' height='800' fetchpriority='high' alt='A Dawra courier rides through Cairo.'>
+              <div class='hero-table'>
+                <img class='hero-courier' src='/images/courier.jpg' width='1200' height='800' fetchpriority='high' alt='A Dawra courier rides through Cairo.'>
+                {string.Concat(plates.Select((plate, i) => $"<img class='hero-plate p{i + 1}' src='/images/food/{plate}.jpg' width='320' height='320' alt=''>"))}
               </div>
             </section>
-            <section class='role-section' id='roles' aria-labelledby='roles-title'>
-              <div class='section-heading'><h2 id='roles-title'>Your place in Dawra</h2></div>
-            """ + $"<div class='role-grid landing-roles'>{cards}</div></section>");
+            """ + await PublicStores(context, db) + $"""
+            <section class='roles' id='roles' aria-labelledby='roles-title'>
+              <h2 id='roles-title'>Your place in Dawra</h2>
+              <div class='role-list'>{cards}</div>
+            </section>
+            """);
+    }
+
+    // Two restaurants from every area, open ones first. The homepage also works while the database is away.
+    private static async Task<string> PublicStores(HttpContext context, Database db)
+    {
+        if (!db.IsConfigured) return "";
+        try
+        {
+            var stores = await db.QueryAsync($"""
+                SELECT TOP 8 * FROM (
+                    SELECT cards.*, ROW_NUMBER() OVER (PARTITION BY cards.zone_name ORDER BY cards.is_open DESC, cards.ratings_count DESC, cards.business_id) AS place
+                    FROM ({Shop.StoreCards}
+                        WHERE b.status = 'Active' AND r.business_id IS NOT NULL) cards) ranked
+                WHERE place <= 2 ORDER BY is_open DESC, place, zone_name
+                """, context.RequestAborted);
+            if (stores.Count == 0) return "";
+            return "<section aria-labelledby='stores-title'><h2 id='stores-title'>Restaurants on Dawra</h2><div class='stores'>" +
+                string.Concat(stores.Select(store => Shop.StoreCard(context, store,
+                    "/login/customer?returnUrl=" + Uri.EscapeDataString($"/shop/business/{store.Number("business_id")}"), null))) + "</div></section>";
+        }
+        catch (Microsoft.Data.SqlClient.SqlException)
+        {
+            return "";
+        }
     }
 
     private static IResult Login(HttpContext context, Html html, string role, string? error = null, bool registered = false, int status = 200, string? returnUrl = null)
@@ -85,8 +112,8 @@ public static class Accounts
             Input("Password", "password", AccountAccess.PasswordLimit, "password", extra: "autocomplete='current-password' dir='ltr'");
         var form = html.Post(context, $"/login/{role}", fields, "Log in");
         var register = role == "Admin" ? "" : Link($"/register/{role}", "Create an account");
-        return html.Page(context, $"{role} login", "<section class='auth panel'>" +
-            Heading(role, "Log in", "Enter your username and password.") + Notice(error) +
+        return html.Page(context, $"{role} login", "<section class='auth'>" +
+            Heading(role == "Customer" ? "Log in" : $"{role} login", "Enter your username and password.") + Notice(error) +
             Notice(registered ? "Account created. You can log in now." : null, true) +
             form + $"<div class='actions'>{register}{Link("/#roles", "Change role")}</div></section>", status);
     }
@@ -135,8 +162,8 @@ public static class Accounts
                 Select("Delivery zone", "zone_id", zones.Select(z => (z.Text("zone_id"), z.Text("zone_name"))), typed["zone_id"].ToString());
             if (zones.Count == 0) error ??= "A delivery zone is required. Registration opens once an admin adds a zone.";
         }
-        return html.Page(context, $"{selected} registration", "<section class='auth panel'>" +
-            Heading(selected, "Create an account", "Enter your details to register.") + Notice(error) +
+        return html.Page(context, $"{selected} registration", "<section class='auth'>" +
+            Heading(selected == "Customer" ? "Create an account" : $"{selected} registration", "Enter your details to register.") + Notice(error) +
             html.Post(context, $"/register/{selected}", fields, "Register") +
             $"<div class='actions'>{Link($"/login/{selected}", "Already registered? Log in")}</div></section>", status);
     }

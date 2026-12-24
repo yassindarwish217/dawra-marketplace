@@ -67,7 +67,7 @@ public static partial class Localizer
         (new(@"^Progress: (.+)$"), m => $"مرحلة الطلب: {Or(m.Groups[1].Value)}"),
         (new(@"^(\d{1,2}) ([A-Z][a-z]{2}), (\d\d:\d\d)$"), m => $"{m.Groups[1].Value} {MonthOf(m.Groups[2].Value)}، {m.Groups[3].Value}"),
         (new(@"^Estimated arrival (.+)$"), m => $"الوصول المتوقع {Or(m.Groups[1].Value)}"),
-        (new(@"^in about (\d+) min$"), m => $"خلال {m.Groups[1].Value} دقيقة تقريبًا"),
+        (new(@"^In about (\d+) min$"), m => $"خلال {m.Groups[1].Value} دقيقة تقريبًا"),
         (new(@"^The business promises (\d+) min and this zone's real average is (\d+) min, so we use the longer one\.$"),
             m => $"يَعِد المتجر بـ {m.Groups[1].Value} دقيقة، ومتوسط التوصيل الفعلي في هذه المنطقة {m.Groups[2].Value} دقيقة، لذلك نعتمد الأطول."),
         (new(@"^Based on the business's (\d+)-minute delivery time\.$"), m => $"بناءً على وقت التوصيل الذي يحدده المتجر: {m.Groups[1].Value} دقيقة."),

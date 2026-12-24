@@ -34,24 +34,13 @@ internal static class CustomerOrders
             $"<a href='/shop/orders{(key == "all" ? "" : $"?filter={key}")}'{(filter == key ? " aria-current='page'" : "")}>{label} <span>{count}</span></a>";
 
         int past = orders.Count(IsPast);
-        var content = Heading("Customer", "My orders", "Track active deliveries and revisit past orders.") + Message(ctx, ("placed", "Order placed.")) +
+        var content = Heading("My orders", "Track active deliveries and revisit past orders.") + Message(ctx, ("placed", "Order placed.")) +
             $"<nav class='order-tabs' aria-label='Order history filters'>{Tab("all", "All orders", orders.Count)}{Tab("active", "Active", orders.Count - past)}{Tab("past", "Past", past)}</nav>";
-        var cards = string.Concat(filtered.Select(order =>
-        {
-            int id = order.Number("order_id");
-            return $"""
-                <article class='order-card'>
-                    <div><h2>Order {id}</h2><p>{Encode(Format(order.GetValueOrDefault("order_date")))}</p></div>
-                    <span class='status'>{Encode(order.Text("status"))}</span>
-                    <strong>{EGP(Number(order, "total_amount"))}</strong>
-                    {Link($"/shop/orders/{id}", "View order")}
-                </article>
-                """;
-        }));
+        var cards = string.Concat(filtered.Select(Workspaces.OrderCard));
         if (cards.Length == 0)
         {
             var title = filter switch { "active" => "No active orders", "past" => "No past orders", _ => "No orders yet" };
-            return html.Page(ctx, "My orders", content + Panel(title, Link("/shop", "Browse businesses", "button")));
+            return html.Page(ctx, "My orders", content + Panel(title, Link("/shop", "Browse stores", "button")));
         }
 
         return html.Page(ctx, "My orders", content + $"<div class='order-list'>{cards}</div>");
@@ -71,26 +60,26 @@ internal static class CustomerOrders
         var zoneMinutes = Convert.ToDouble(performance?.GetValueOrDefault("avg_tracking_time") ?? 0d, CultureInfo.InvariantCulture);
         // Order times are written with SQL Server's GETDATE(), so "now" must come from the same clock (the web server may be in another time zone).
         var now = (DateTime)(await db.QueryAsync("SELECT GETDATE() AS now", ct)).Single()["now"]!;
-        var content = $"<div class='tracking'>{Heading("Order tracking", $"Order {id}", order.Text("zone_name"))}</div>" +
+        var content = Link("/shop/orders", "← All orders", "back") + $"<div class='order-title'>{Heading($"Order {id}", Format(order["order_date"]))}{Workspaces.Status(order.Text("status"))}</div>" +
             Message(ctx, ("cancelled", "Order cancelled. The refund was recorded."), ("feedback", "Feedback submitted. Thank you."), ("rated", "Rider rating submitted. Thank you.")) +
-            Panel("Order summary", $"<p class='status'>{Encode(order.Text("status"))}</p>" +
-                $"<div class='sum'>Products <span>{EGP(parts.Sum(p => Number(p, "total_price")))}</span></div>" +
-                $"<div class='sum'>Delivery <span>{EGP(parts.Sum(p => Number(p, "delivery_fee")))}</span></div>" +
-                (Number(order, "discount_amount") > 0 ? $"<div class='sum saving'>Voucher <span>−{EGP(Number(order, "discount_amount"))}</span></div>" : "") +
-                $"<div class='sum'>Total · {Encode(order.Text("payment_method"))} <strong>{EGP(Number(order, "total_amount"))}</strong></div>" +
-                (Number(order, "refunded_amount") > 0 ? $"<div class='sum saving'>Refunded <span>{EGP(Number(order, "refunded_amount"))}</span></div>" : "") +
-                (order.Text("status") == "Cancelled" && Number(order, "discount_amount") > 0 ? "<p class='muted'>The voucher you used is back in your account, unless it has expired since.</p>" : ""));
+            "<div class='checkout'><div>";
+        var summary = "<h2>Order summary</h2>" +
+                $"<div class='sum'><span>Products</span> <span>{EGP(parts.Sum(p => Number(p, "total_price")))}</span></div>" +
+                $"<div class='sum'><span>Delivery</span> <span>{EGP(parts.Sum(p => Number(p, "delivery_fee")))}</span></div>" +
+                (Number(order, "discount_amount") > 0 ? $"<div class='sum saving'><span>Voucher</span> <span>−{EGP(Number(order, "discount_amount"))}</span></div>" : "") +
+                $"<div class='sum total'><span>Total · {Encode(order.Text("payment_method"))}</span> <strong>{EGP(Number(order, "total_amount"))}</strong></div>" +
+                (Number(order, "refunded_amount") > 0 ? $"<div class='sum saving'><span>Refunded</span> <span>{EGP(Number(order, "refunded_amount"))}</span></div>" : "") +
+                (order.Text("status") == "Cancelled" && Number(order, "discount_amount") > 0 ? "<p class='muted'>The voucher you used is back in your account, unless it has expired since.</p>" : "");
         foreach (var part in parts)
         {
             string status = part.Text("status");
             // A cancelled part has no journey left to show, only its status.
             string body = (status == "Cancelled" ? "" : Tracker(status, order.GetValueOrDefault("order_date"), part.GetValueOrDefault("assigned_at"), part.GetValueOrDefault("picked_up_at"), part.GetValueOrDefault("delivered_at"))) +
-                (status == "Placed" ? "<p class='status'>Awaiting store acceptance</p>" :
-                 status == "Accepted" ? "<p class='status'>The store is preparing your order. Finding a rider</p>" :
-                 status == "Cancelled" ? "<p class='status'>Cancelled</p>" :
-                    $"<p class='status'>{Encode(status)}</p><p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>") +
-                $"<p>Products {EGP(Number(part, "total_price"))} · Delivery {EGP(Number(part, "delivery_fee"))}</p>";
-            body += Estimate(status, order, part, zoneMinutes, now);
+                Estimate(status, order, part, zoneMinutes, now) +
+                (status == "Placed" ? "<p>Awaiting store acceptance</p>" :
+                 status == "Accepted" ? "<p>The store is preparing your order. Finding a rider</p>" :
+                 status == "Cancelled" ? "" : $"<p>Rider {Encode(Format(part.GetValueOrDefault("rider_name")))}</p>") +
+                $"<p class='muted'>Products {EGP(Number(part, "total_price"))} · Delivery {EGP(Number(part, "delivery_fee"))}</p>";
             if (status == "Delivered")
             {
                 string suborder = Hidden("suborder_id", part.Number("suborder_id"));
@@ -99,8 +88,9 @@ internal static class CustomerOrders
                 if (part.GetValueOrDefault("delivery_id") is not null && part.GetValueOrDefault("rider_rating") is null)
                     body += html.Post(ctx, $"/shop/orders/{id}", Hidden("action", "rate") + suborder + Pick("Rider rating", "rating", "1", "2", "3", "4", "5"), "Rate rider");
             }
-            content += Panel(part.Text("business_name"), body);
+            content += $"<section class='panel part'><div class='part-title'>{Shop.Plate(part, "plate small")}<h2>{Encode(Name(ctx, part, "business_name"))}</h2>{Workspaces.Status(status)}</div>{body}</section>";
         }
+        content += $"</div><aside><section class='panel'>{summary}</section>";
         if (order.Text("status") is not ("Cancelled" or "Delivered") && parts.Count > 0 && parts.All(p => p.Text("status") is not ("Picked Up" or "Delivered")))
         {
             // Cancel_Order refunds everything that was paid and not yet refunded (h_CancelOrder); the payment amount equals the order total.
@@ -114,7 +104,7 @@ internal static class CustomerOrders
         if (addresses.Count > 0) content += Panel("Reorder", html.Post(ctx, $"/shop/orders/{id}", Hidden("action", "reorder") +
             Select("Delivery address", "address_id", Options(addresses, "address_id", "description")), "Copy to cart",
             "Copy available items into a new cart and make the selected address active?"));
-        return html.Page(ctx, $"Order {id}", content + Link("/shop/orders", "Back to orders"));
+        return html.Page(ctx, $"Order {id}", content + "</aside></div>");
     }
 
     // Predicts when a part of an order arrives from data the database already has:
@@ -143,8 +133,8 @@ internal static class CustomerOrders
         }
         else return "";
         var left = (int)Math.Round((arrival - now).TotalMinutes);
-        string when = left > 0 ? $"in about {left} min" : "running late, it should arrive any minute";
-        return $"<p class='eta{(left > 0 ? "" : " late")}'><strong>Estimated arrival {arrival.ToString("dd MMM, HH:mm", CultureInfo.InvariantCulture)}</strong> · {Encode(when)}<small>{Encode(basis)}</small></p>";
+        string when = left > 0 ? $"In about {left} min" : "Running late, it should arrive any minute";
+        return $"<p class='eta{(left > 0 ? "" : " late")}'><strong>Estimated arrival {arrival.ToString("dd MMM, HH:mm", CultureInfo.InvariantCulture)}</strong> <span>{Encode(when)}</span><small>{Encode(basis)}</small></p>";
     }
 
     private static async Task<IResult> Act(HttpContext ctx, Database db, int id)
@@ -175,7 +165,7 @@ internal static class CustomerOrders
         var ct = ctx.RequestAborted;
         var addresses = await db.QueryAsync("SELECT * FROM dbo.h_MyAddresses(@id) ORDER BY description", ct, Int("@id", UserId(ctx)));
         var zones = await db.QueryAsync("SELECT * FROM dbo.h_ZoneList ORDER BY zone_name", ct);
-        string content = Heading("Delivery", "Saved addresses", "Choose where your next order goes.") +
+        string content = Heading("Saved addresses", "Choose where your next order goes.") +
             Message(ctx, ("saved", "Address updated."), ("added", "Address added and made active."),
                 ("deleted", "Address deleted."), ("active", "Active address changed."));
         if (addresses.Count == 0) content += "<p>Add your first address to see stores in your area.</p>";

@@ -91,8 +91,8 @@ public static class Platform
     }
 
     private static IResult PasswordPage(HttpContext c, Html html, string? result = null) =>
-        html.Page(c, "Change password", "<section class='auth panel'>" +
-            Heading("Account", "Change password", "Use 12 to 128 characters. You stay signed in here and are signed out everywhere else.") +
+        html.Page(c, "Change password", "<section class='auth'>" +
+            Heading("Change password", "Use 12 to 128 characters. You stay signed in here and are signed out everywhere else.") +
             Flow.Message(c, ("changed", "Password changed.")) +
             html.Post(c, "/account/password",
                 Input("Current password", "current", AccountAccess.PasswordLimit, "password", extra: "autocomplete='current-password'") +

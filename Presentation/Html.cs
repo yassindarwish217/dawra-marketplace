@@ -33,9 +33,14 @@ public sealed class Html(IAntiforgery antiforgery)
                     : $"<a class='lang' href='/lang/ar?back={back}' lang='ar' hreflang='ar'>العربية</a>") +
             $"<a class='theme-toggle' href='/theme/{(theme == "dark" ? "light" : "dark")}?back={back}' aria-label='{(theme == "dark" ? "Switch to light theme" : "Switch to dark theme")}'>" +
             "<span aria-hidden='true'></span></a></div>";
-        var navigation = context.User.Identity?.IsAuthenticated == true
-            ? NavLink(context, "/home", context.User.IsInRole("Customer") ? "Account" : "Dashboard") + Flow.Navigation(context) + NavLink(context, "/account/password", "Password") + Post(context, "/logout", "", "Log out")
-            : "<a href='/#roles'>For businesses &amp; riders</a><a class='nav-signin' href='/login/customer'>Log in</a>";
+        bool signedIn = context.User.Identity?.IsAuthenticated == true, customer = context.User.IsInRole("Customer");
+        // Everyday pages sit in the menu (a bar at the bottom on phones). Customers find the rest on their account page,
+        // the other roles in a small menu in the corner.
+        var navigation = !signedIn ? "" : customer ? Flow.Navigation(context) + NavLink(context, "/home", "Account", icon: "account")
+            : NavLink(context, "/home", "Dashboard", icon: "home") + Flow.Navigation(context);
+        var corner = !signedIn ? "<a class='for-business' href='/#roles'>For businesses &amp; riders</a><a class='button nav-signin' href='/login/customer'>Log in</a>"
+            : customer ? "" : "<details class='corner-menu'><summary aria-label='Account menu'>" + Icon("account") + "</summary><div>" +
+                NavLink(context, "/account/password", "Password") + Post(context, "/logout", "", "Log out") + "</div></details>";
         var page = $$"""
         <!doctype html>
         <html lang='{{(arabic ? "ar" : "en")}}' dir='{{(arabic ? "rtl" : "ltr")}}'{{(theme is null ? "" : $" data-theme='{theme}'")}}>
@@ -46,18 +51,16 @@ public sealed class Html(IAntiforgery antiforgery)
           <title>{{Encode(arabic ? Localizer.Text(context, title) : title)}} · {{(arabic ? "دورة" : "Dawra")}}</title>
           <link rel='icon' href='/images/dawra-icon.png' type='image/png'>
           <link rel='preload' href='/fonts/cairo-{{(arabic ? "arabic" : "latin")}}.woff2' as='font' type='font/woff2' crossorigin>
-          <link rel='stylesheet' href='/assets/style.css'>
-          <link rel='stylesheet' href='/storefront.css'>
           <link rel='stylesheet' href='/dawra.css'>
           <script src='/assets/app.js' defer></script>
         </head>
         <body data-page='{{Encode(context.Request.Path.Value)}}' data-role='{{Roles.FirstOrDefault(context.User.IsInRole)}}'{{(IsLive(context, status) ? " data-live='/live' data-live-text='Orders changed.' data-live-button='Refresh'" : "")}}>
           <a class='skip' href='#content'>Skip to content</a>
           <header class='site-header'><div class='header-inner'><a class='brand' href='/' aria-label='{{(arabic ? "دورة، الصفحة الرئيسية" : "Dawra home")}}'><span class='brand-mark' aria-hidden='true'>{{(arabic ? "د" : "d")}}</span>{{(arabic ? "دورة" : "dawra")}}</a>
-          <nav aria-label='Main navigation'>{{navigation}}</nav>{{switches}}</div></header>
+          {{(navigation.Length == 0 ? "" : $"<nav class='main-nav' aria-label='Main navigation'>{navigation}</nav>")}}<div class='corner'>{{corner}}{{switches}}</div></div></header>
           <div class='progress' role='status' hidden>Loading…</div>
           <main id='content'>{{content}}</main>
-          <footer class='site-footer'><div class='footer-inner'><span>{{(arabic ? "دورة · توصيل محلي في القاهرة" : "Dawra · local delivery in Cairo")}}</span><span class='skyline' aria-hidden='true'></span></div></footer>
+          <footer class='site-footer'><div class='footer-inner'><span>{{(arabic ? "دورة، توصيل محلي في القاهرة" : "Dawra, local delivery in Cairo")}}</span></div></footer>
         </body>
         </html>
         """;
@@ -70,18 +73,38 @@ public sealed class Html(IAntiforgery antiforgery)
         (context.Request.Path.Value?.TrimEnd('/') is "/partner" or "/rider" or "/admin" or "/customer" ||
          context.Request.Path.StartsWithSegments("/shop/orders"));
 
-    public static string NavLink(HttpContext context, string url, string label, int badge = 0)
+    public static string NavLink(HttpContext context, string url, string label, int badge = 0, string? icon = null)
     {
         var path = context.Request.Path.Value?.TrimEnd('/');
         bool current = url switch
         {
-            "/home" => path is "/admin" or "/customer" or "/partner" or "/rider",
+            "/home" => path is "/admin" or "/customer" or "/partner" or "/rider" or "/account/password" or "/shop/addresses" or "/shop/cards" or "/shop/favorites",
+            "/account/password" => path == url,
             "/shop" => path == "/shop" || context.Request.Path.StartsWithSegments("/shop/business") || context.Request.Path.StartsWithSegments("/shop/product"),
             _ => context.Request.Path.StartsWithSegments(url)
         };
-        return $"<a href='{Encode(url)}'{(current ? " aria-current='page'" : "")}>{Encode(label)}" +
+        return $"<a href='{Encode(url)}'{(current ? " aria-current='page'" : "")}>{(icon is null ? "" : Icon(icon))}<span>{Encode(label)}</span>" +
             (badge > 0 ? $"<span class='badge'>{badge}</span>" : "") + "</a>";
     }
+
+    // Line icons drawn with the text color.
+    public static string Icon(string name) => "<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'>" + name switch
+    {
+        "browse" => "<circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='4.5'/>",
+        "cart" => "<path d='M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8zM8.5 8V7a3.5 3.5 0 0 1 7 0v1'/>",
+        "orders" => "<path d='M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8.5h6M9 12.5h6'/>",
+        "account" => "<circle cx='12' cy='8' r='4'/><path d='M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6'/>",
+        "home" => "<path d='M4 11.5 12 4.5l8 7V20h-5.5v-5h-5v5H4z'/>",
+        "manage" => "<path d='M4 9.5 5.5 4h13L20 9.5M5 11v9h14v-9M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.400 0 2.7 2.7 0 0 0 5.3 0M10 20v-5h4v5'/>",
+        "reports" => "<path d='M5 20v-7M12 20V5M19 20v-10M3 20.5h18'/>",
+        "search" => "<circle cx='10.5' cy='10.5' r='6.5'/><path d='m15.5 15.5 5 5'/>",
+        "filter" => "<path d='M4 7h9M19 7h1M4 17h1M11 17h9'/><circle cx='16' cy='7' r='2.5'/><circle cx='8' cy='17' r='2.5'/>",
+        "pin" => "<path d='M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z'/><circle cx='12' cy='9.5' r='2.5'/>",
+        "heart" => "<path d='M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z'/>",
+        "card" => "<path d='M3.5 6h17v12h-17zM3.5 10h17'/>",
+        "key" => "<circle cx='8' cy='12' r='4'/><path d='M12 12h8.5v3.5M17 12v3'/>",
+        _ => ""
+    } + "</svg>";
 
     public static string Input(string label, string name, int length = 0, string type = "text", bool required = true, string extra = "") =>
         $"<label>{Encode(label)}<input type='{Encode(type)}' name='{Encode(name)}' " +
@@ -100,8 +123,8 @@ public sealed class Html(IAntiforgery antiforgery)
     public static string Notice(string? message, bool success = false) => string.IsNullOrEmpty(message) ? "" :
         $"<p class='notice {(success ? "success" : "error")}' role='{(success ? "status" : "alert")}'>{Encode(message)}</p>";
 
-    public static string Heading(string category, string title, string description) =>
-        $"<div class='page-heading'><p class='eyebrow'>{Encode(category)}</p><h1>{Encode(title)}</h1><p>{Encode(description)}</p></div>";
+    public static string Heading(string title, string description = "") =>
+        $"<div class='page-heading'><h1>{Encode(title)}</h1>" + (description.Length > 0 ? $"<p>{Encode(description)}</p>" : "") + "</div>";
 
     public static string Table(string title, IEnumerable<Row> rows, params (string Key, string Label)[] columns)
     {

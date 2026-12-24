@@ -20,11 +20,11 @@ public static class Workspaces
         app.MapPost("/customer/address", Address).RequireAuthorization(policy => policy.RequireRole("Customer"));
     }
 
-    private static string Dashboard(string role, string name, string subtitle, string links) =>
-        $"<section class='dashboard'>{Heading(role, name, subtitle)}<div class='actions'>{links}</div></section>";
+    private static string Dashboard(string name, string subtitle, string links) =>
+        $"<div class='dashboard'>{Heading(name, subtitle)}<div class='actions'>{links}</div></div>";
 
     private static IResult Setup(HttpContext context, Html html) => html.Page(context, "Connect the database",
-        Heading("SQL Server", "Database connection required", "Configure the SQL Server connection, then reopen the workspace."), 503);
+        Heading("Database connection required", "Configure the SQL Server connection, then reopen the workspace."), 503);
 
     private static string Flash(HttpContext context, IReadOnlyDictionary<string, string> messages)
     {
@@ -73,7 +73,7 @@ public static class Workspaces
                     WHERE r.zone_id = z.zone_id AND r.is_available = 1 AND u.account_status = 'Active') AS riders
             FROM dbo.Zone z ORDER BY z.zone_id
             """, ct);
-        var content = Dashboard(profile.Text("role"), "Operations",
+        var content = Dashboard("Operations",
             profile.Text("zone_name").Length > 0 ? "Managing " + profile.Text("zone_name") : "Marketplace overview",
             Link("/admin/manage", "Manage marketplace", "button") + Link("/admin/reports", "Platform reports") +
             (profile.Text("role") == "Super Admin" ? Link("/admin/users", "User directory") : "")) +
@@ -149,7 +149,7 @@ public static class Workspaces
         var ct = context.RequestAborted;
         int id = UserId(context);
         var business = (await db.QueryAsync("SELECT * FROM dbo.h_MyBusiness(@id)", ct, Int("@id", id))).SingleOrDefault();
-        var content = Heading("Partner", "My business", "Review your business status and product catalog.");
+        var content = Heading("My business", "Review your business status and product catalog.");
         if (business is null)
             return html.Page(context, "Partner workspace", content + "<section class='panel'><h2>No business registered</h2><p>Register your business to start selling. An admin reviews it before it goes live.</p>" + Link("/partner/manage", "Register my business", "button") + "</section>");
         var incoming = await db.QueryAsync("""
@@ -171,7 +171,7 @@ public static class Workspaces
             WHERE s.business_id=@business ORDER BY o.order_date DESC, o.order_id DESC
             """, ct, Int("@business", business.Number("business_id")));
         var products = await db.QueryAsync("SELECT * FROM dbo.h_MyProducts(@id) ORDER BY stock, product_name", ct, Int("@id", id));
-        content = Dashboard("Partner", business.Text("business_name"),
+        content = Dashboard(business.Text("business_name"),
             $"{business.Text("zone_name")} · {business.Text("status")} · {Hours(business["opening_hour"], business["closing_hour"])}",
             Link("/partner/manage#inventory", "Manage inventory", "button") + Link("/partner/reports", "Sales reports")) +
             "<div class='metric-grid'>" +
@@ -248,8 +248,8 @@ public static class Workspaces
         var toggle = html.Post(context, "/rider/availability", Hidden("available", available ? "0" : "1"),
             available ? "Go unavailable" : "Go available", formClass: "shift-toggle" + (available ? " on" : ""));
         var content = "<div class='rider-screen'>" +
-            $"<section class='rider-top'><div><p class='eyebrow'>{Encode(profile.Text("zone_name"))}</p><h1>{Encode(profile.Text("rider_name"))}</h1>" +
-            $"<p class='shift-state{(available ? " on" : "")}'><span aria-hidden='true'></span>{(available ? "Available" : "Offline")}</p></div>{toggle}</section>" +
+            $"<section class='rider-top'><div><h1>{Encode(profile.Text("rider_name"))}</h1>" +
+            $"<p class='shift-state{(available ? " on" : "")}'><span aria-hidden='true'></span>{(available ? "Available" : "Offline")}</p><p class='rider-zone'>{Encode(profile.Text("zone_name"))}</p></div>{toggle}</section>" +
             "<div class='rider-stats'>" + Metric("Delivered today", today.Text("completed_deliveries")) +
             Metric("Earned today", Flow.EGP(Flow.Number(today, "total_earnings"))) + Metric("Active deliveries", deliveries.Count.ToString()) + "</div>" +
             Flash(context, new Dictionary<string, string> { ["availability"] = "Availability updated.", ["delivery"] = "Delivery status updated." }) +
@@ -302,31 +302,30 @@ public static class Workspaces
         int id = UserId(context);
         var profile = (await db.QueryAsync("SELECT * FROM dbo.h_CustomerProfile(@id)", ct, Int("@id", id))).SingleOrDefault();
         if (profile is null || profile.Text("account_status") != "Active") return Results.Redirect("/denied");
+        context.Items["ShopProfile"] = profile;
         var orders = await db.QueryAsync("SELECT TOP 5 * FROM dbo.My_Order_History(@id) ORDER BY order_date DESC, order_id DESC",
             ct, Int("@id", id));
         var vouchers = await db.QueryAsync("SELECT * FROM dbo.h_MyVouchers(@id) ORDER BY expiry_date", ct, Int("@id", id));
-        var content = Dashboard("Customer", profile.Text("customer_name"), "Delivering to " +
-            (profile.Text("active_zone") is { Length: > 0 } zone ? zone : "your next address"),
-            Link("/shop", "Browse stores", "button") + Link("/shop/addresses", "Saved addresses") + Link("/shop/cards", "Saved cards")) +
-            "<div class='metric-grid'>" + Metric("Wallet balance", Flow.EGP(Flow.Number(profile,"wallet_balance"))) +
-            Metric("Active address", profile.Text("active_address") is { Length: > 0 } label ? label : "Add an address") +
-            Metric("Available vouchers", vouchers.Count.ToString()) + "</div><h2>Recent orders</h2><div class='order-list'>";
-        foreach (var order in orders)
-        {
-            int number = order.Number("order_id");
-            content += $"<article class='order-card'><strong>Order {number}</strong><span class='status'>{Encode(order.Text("status"))}</span>" +
-                $"{Flow.EGP(Flow.Number(order, "total_amount"))}{Link($"/shop/orders/{number}", "View order")}</article>";
-        }
-        if (orders.Count == 0) content += "<p>Your first order will appear here.</p>";
-        content += "</div>" + Link("/shop/orders", "All orders", "text-link") + "<h2>Your vouchers</h2><div class='role-grid'>";
-        if (vouchers.Count == 0) content += "<p>No unused vouchers.</p>";
+        string Row(string url, string icon, string label, string detail) =>
+            $"<a href='{url}'>{Icon(icon)}<span><strong>{Encode(label)}</strong>{(detail.Length > 0 ? $"<small>{Encode(detail)}</small>" : "")}</span></a>";
+        var content = Heading(profile.Text("customer_name")) + "<div class='account'><div>" +
+            $"<div class='wallet'><span>Wallet balance</span><strong>{Flow.EGP(Flow.Number(profile, "wallet_balance"))}</strong></div>" +
+            "<nav class='account-links' aria-label='Account'>" +
+            Row("/shop/addresses", "pin", "Addresses", profile.Text("active_address") is { Length: > 0 } label ? label : "Add an address") +
+            Row("/shop/favorites", "heart", "Favorites", "") + Row("/shop/cards", "card", "Saved cards", "") +
+            Row("/account/password", "key", "Password", "") + "</nav>" +
+            html.Post(context, "/logout", "", "Log out", formClass: "log-out") + "</div><div><section><h2>Recent orders</h2><div class='order-list'>";
+        foreach (var order in orders) content += OrderCard(order);
+        if (orders.Count == 0) content += "<p class='muted'>Your first order will appear here.</p>";
+        content += "</div>" + (orders.Count > 0 ? Link("/shop/orders", "All orders", "text-link") : "") + "</section><section><h2>Your vouchers</h2><div class='tickets'>";
+        if (vouchers.Count == 0) content += "<p class='muted'>No unused vouchers.</p>";
         foreach (var voucher in vouchers)
         {
             var value = voucher.Flag("is_percentage") ? $"{Flow.Number(voucher,"amount"):0.##}%" : Flow.EGP(Flow.Number(voucher,"amount"));
-            content += $"<article class='ticket'><small>{Encode(voucher.Text("promo_code"))}</small><h3>{value} off</h3>" +
-                $"Use by {Encode(Format(voucher["expiry_date"]))}</article>";
+            content += $"<article class='ticket'><h3>{value} off</h3><strong>{Encode(voucher.Text("promo_code"))}</strong>" +
+                $"<small>Use by {Encode(Format(voucher["expiry_date"]))}</small></article>";
         }
-        content += "</div>";
+        content += "</div></section></div></div>";
         return html.Page(context, "Customer workspace", content);
     }
 
@@ -362,6 +361,21 @@ public static class Workspaces
         }
         return Result("/shop/addresses", -1, "added");
     }
+
+    internal static string OrderCard(Row order)
+    {
+        int id = order.Number("order_id");
+        return $"""
+            <article class='order-card'>
+                <div><h3><a href='/shop/orders/{id}'>Order {id}</a></h3><p>{Encode(Format(order.GetValueOrDefault("order_date")))}</p></div>
+                {Status(order.Text("status"))}
+                <strong>{Flow.EGP(Flow.Number(order, "total_amount"))}</strong>
+            </article>
+            """;
+    }
+
+    internal static string Status(string status) =>
+        $"<span class='status {(status switch { "Delivered" => "good", "Cancelled" => "bad", _ => "live" })}'>{Encode(status)}</span>";
 
     internal static string Metric(string label, string value) =>
         $"<div class='metric'><span>{Encode(label)}</span><strong>{Encode(value)}</strong></div>";

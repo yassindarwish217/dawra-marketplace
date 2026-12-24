@@ -44,97 +44,94 @@ public static partial class Shop
     {
         Row profile = Profile(ctx);
         var zone = profile.Text("active_zone");
-        var address = profile.Text("active_address");
-        string content = "<div class='page-heading catalog-heading'><h1>What’s nearby?</h1></div>";
         if (profile.Number("active_zone_id") == 0)
-            return html.Page(ctx, "Browse", content + Panel("Set a delivery address",
+            return html.Page(ctx, "Browse", Heading("What’s nearby?") + Panel("Set a delivery address",
                 "<p>Choose an address to see which businesses can deliver to you.</p>" + Link("/shop/addresses", "Manage addresses", "button")));
 
-        var term = keyword?.Trim();
-        var selection = category?.Trim();
+        var term = keyword?.Trim() is { Length: > 0 } typed ? typed : null;
+        var selection = category?.Trim() is { Length: > 0 } chosen ? chosen : null;
         if (term?.Length > 100 || selection?.Length > 50)
-            return html.Page(ctx, "Browse", content + Notice("Try a shorter name or choose a product category.") + Link("/shop", "Back to browse"), 400);
+            return html.Page(ctx, "Browse", Heading("What’s nearby?") + Notice("Try a shorter name or choose a product category.") + Link("/shop", "Back to browse"), 400);
 
-        bool allAreas = area == "all" || (area != "local" && !string.IsNullOrEmpty(selection) && string.IsNullOrEmpty(term));
-        bool openOnly = open == "1";
+        bool allAreas = area == "all" || (area != "local" && selection is not null && term is null);
+        bool openOnly = open == "1", dealsOnly = deals == "1";
         sort = sort is "rated" or "fast" ? sort : "name";
         var ct = ctx.RequestAborted;
-        var categories = await db.QueryAsync("SELECT category FROM dbo.h_ProductCategories ORDER BY category", ct);
-        var options = new[] { ("", "All categories") }.Concat(Options(categories, "category", "category"));
-        content += $"""
-            <div class='delivery-location'>
-                <div><span>Delivering to</span><strong>{Encode(zone)}</strong><span>{Encode(address)}</span></div>
-                {Link("/shop/addresses", "Change address", "button secondary")}
-            </div>
-            <form class='catalog-filters' method='get' action='/shop'>
-                {Input("Search stores and products", "keyword", 100, "search", false, Value(term) + " placeholder='Try pizza or Nile Kitchen'")}
-                {BrowseSelect("Product category", "category", options, selection ?? "")}
-                <details class='filter-more'{(allAreas || openOnly || deals == "1" || sort != "name" ? " open" : "")}>
-                    <summary>Area, availability &amp; sorting</summary>
-                    <div class='filter-options'>
-                        {BrowseSelect("Delivery area", "area", [("local", "My area"), ("all", "All areas")], allAreas ? "all" : "local")}
-                        {BrowseSelect("Sort by", "sort", [("name", "Name"), ("rated", "Top rated"), ("fast", "Shortest delivery estimate")], sort)}
-                        <label class='filter-check'><input type='checkbox' name='open' value='1'{(openOnly ? " checked" : "")}> Open now</label>
-                        <label class='filter-check'><input type='checkbox' name='deals' value='1'{(deals == "1" ? " checked" : "")}> Offers only</label>
-                    </div>
-                </details>
-                <div class='actions'><button type='submit'>Apply filters</button>{Link("/shop", "Reset", "text-link")}</div>
-            </form>
-            """;
 
-        var matches = await db.QueryAsync("""
-            SELECT b.business_id, b.business_name, b.business_type, b.zone_name,
-                   business.expected_delivery_time, ratings.avg_rating, ratings.ratings_count, availability.is_open,
-                   (SELECT MAX(p.discount_amount) FROM dbo.Product p
-                    WHERE p.business_id = b.business_id AND p.is_available = 1 AND p.stock > 0) AS saving
-            FROM dbo.allBusinessProfiles b
-            JOIN dbo.Business business ON business.business_id = b.business_id
-            LEFT JOIN dbo.BusinessRatingsSummary ratings ON ratings.business_id = b.business_id
-            CROSS APPLY (SELECT dbo.h_IsBusinessOpen(b.opening_hour, b.closing_hour, CONVERT(time, GETDATE())) AS is_open) availability
+        // One round plate for each kind of food in the area: meals, what goes with them, then pharmacy products.
+        var kinds = await db.QueryAsync("""
+            SELECT p.category, COUNT(DISTINCT p.business_id) AS stores, COUNT(r.business_id) AS dishes, MIN(sample.image) AS image
+            FROM dbo.Product p JOIN dbo.Business b ON b.business_id = p.business_id JOIN dbo.Zone z ON z.zone_id = b.zone_id
+            LEFT JOIN dbo.Restaurant r ON r.business_id = b.business_id
+            OUTER APPLY (SELECT TOP 1 s.image FROM dbo.Product s WHERE s.category = p.category AND s.image IS NOT NULL
+                         ORDER BY CASE WHEN s.business_id = b.business_id THEN 0 ELSE 1 END, s.product_id) sample
+            WHERE p.is_available = 1 AND p.stock > 0 AND b.status = 'Active' AND (@all_areas = 1 OR z.zone_name = @zone OR p.category = @category)
+            GROUP BY p.category ORDER BY COUNT(DISTINCT p.business_id) DESC, p.category
+            """, ct, Text("@zone", zone, 50), Flag("@all_areas", allAreas), Text("@category", selection, 50));
+        string Address(string? food)
+        {
+            var query = new List<string>();
+            void Add(string key, string? value) { if (value is not null) query.Add(key + "=" + Uri.EscapeDataString(value)); }
+            Add("keyword", term); Add("category", food);
+            Add("area", allAreas && area == "all" ? "all" : food is null ? null : "local");
+            Add("sort", sort == "name" ? null : sort); Add("open", openOnly ? "1" : null); Add("deals", dealsOnly ? "1" : null);
+            return "/shop" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
+        }
+        var plates = string.Concat(kinds.OrderBy(k => k.Number("dishes") == 0 ? 2 : MenuOrder(k.Text("category")) == 0 ? 0 : 1).Select(k =>
+        {
+            var kind = k.Text("category");
+            bool picked = string.Equals(kind, selection, StringComparison.OrdinalIgnoreCase);
+            return $"<a href='{Encode(Address(picked ? null : kind))}'{(picked ? " aria-current='true'" : "")}>{Plate(k, "plate", lazy: false)}<span>{Encode(kind)}</span></a>";
+        }));
+        int filters = (allAreas ? 1 : 0) + (sort != "name" ? 1 : 0) + (openOnly ? 1 : 0) + (dealsOnly ? 1 : 0);
+        string content = $"""
+            <a class='address' href='/shop/addresses'>{Icon("pin")}<span class='address-text'><span>Delivering to</span> <strong>{Encode(zone)}</strong> <span>{Encode(profile.Text("active_address"))}</span></span><span class='change'>Change</span></a>
+            <form class='finder' method='get' action='/shop'>
+              {(selection is null ? "" : Hidden("category", selection))}
+              <label class='search'><span class='hidden-label'>Search stores and dishes</span><input type='search' name='keyword' maxlength='100' {Value(term)} placeholder='Search for a dish or a restaurant'></label>
+              <button type='submit' class='search-go' aria-label='Search'>{Icon("search")}</button>
+              <details class='filters'>
+                <summary>{Icon("filter")}<span>Filters</span>{(filters > 0 ? $"<span class='badge'>{filters}</span>" : "")}</summary>
+                <div class='filter-box'>
+                  {BrowseSelect("Delivery area", "area", [("local", "My area"), ("all", "All areas")], allAreas ? "all" : "local")}
+                  {BrowseSelect("Sort by", "sort", [("name", "Name"), ("rated", "Top rated"), ("fast", "Shortest delivery estimate")], sort)}
+                  <label class='check'><input type='checkbox' name='open' value='1'{(openOnly ? " checked" : "")}> Open now</label>
+                  <label class='check'><input type='checkbox' name='deals' value='1'{(dealsOnly ? " checked" : "")}> Offers only</label>
+                  <div class='actions'><button type='submit'>Apply filters</button>{Link("/shop", "Reset", "text-link")}</div>
+                </div>
+              </details>
+            </form>
+            """ + (plates.Length == 0 ? "" : $"<nav class='plates' aria-label='Kinds of food'>{plates}</nav>");
+
+        // Arabic names are compared without hamza and accent differences, the way people type them.
+        var matches = await db.QueryAsync(StoreCards + """
+
             WHERE b.status = 'Active'
-              AND (@all_areas = 1 OR b.zone_name = @zone)
+              AND (@all_areas = 1 OR z.zone_name = @zone)
               AND (@open_only = 0 OR availability.is_open = 1)
               AND EXISTS (
                   SELECT 1 FROM dbo.Product p WHERE p.business_id = b.business_id
                     AND p.is_available = 1 AND p.stock > 0 AND (@category IS NULL OR p.category = @category)
                     AND (@deals = 0 OR p.discount_amount > 0)
-                    AND (@keyword IS NULL OR CHARINDEX(@keyword, b.business_name) > 0
-                         OR CHARINDEX(@keyword, p.name) > 0)
+                    AND (@keyword IS NULL OR CHARINDEX(@keyword, b.name) > 0 OR CHARINDEX(@keyword, p.name) > 0
+                         OR CHARINDEX(@keyword, p.category) > 0 OR CHARINDEX(@keyword, r.cuisine_type) > 0
+                         OR CHARINDEX(@keyword COLLATE Arabic_100_CI_AI, b.name_ar COLLATE Arabic_100_CI_AI) > 0
+                         OR CHARINDEX(@keyword COLLATE Arabic_100_CI_AI, p.name_ar COLLATE Arabic_100_CI_AI) > 0)
               )
-            ORDER BY
+            ORDER BY availability.is_open DESC,
                      CASE WHEN @sort = 'rated' THEN ratings.avg_rating END DESC,
-                     CASE WHEN @sort = 'fast' THEN business.expected_delivery_time END,
-                     CASE WHEN @sort = 'name' AND b.business_name = @keyword THEN 0
-                          WHEN @sort = 'name' AND CHARINDEX(@keyword, b.business_name) = 1 THEN 1 ELSE 2 END,
-                     b.business_name, b.business_id;
-            """, ct, Text("@zone", zone, 50), Flag("@all_areas", allAreas), Flag("@open_only", openOnly), Flag("@deals", deals == "1"),
+                     CASE WHEN @sort = 'fast' THEN b.expected_delivery_time END,
+                     CASE WHEN @sort = 'name' AND b.name = @keyword THEN 0
+                          WHEN @sort = 'name' AND CHARINDEX(@keyword, b.name) = 1 THEN 1 ELSE 2 END,
+                     CASE WHEN r.business_id IS NULL THEN 1 ELSE 0 END, b.name, b.business_id;
+            """, ct, Text("@zone", zone, 50), Flag("@all_areas", allAreas), Flag("@open_only", openOnly), Flag("@deals", dealsOnly),
             Text("@keyword", term, 100), Text("@category", selection, 50), Text("@sort", sort, 10));
 
-        var cards = string.Concat(matches.Select(b =>
-        {
-            bool local = b.Text("zone_name") == zone;
-            bool isOpen = b.Flag("is_open");
-            string rating = b.Number("ratings_count") == 0 ? "New" : $"★ {Number(b, "avg_rating"):0.0} ({b.Number("ratings_count")})";
-            string url = $"/shop/business/{b.Number("business_id")}";
-            return $"""
-                <article class='store-card{(b.Text("business_type") == "Pharmacy" ? " pharmacy" : "")}'>
-                    <a class='cover' href='{url}' aria-label='{Encode(b.Text("business_name"))}'>
-                        {StoreImage(b.Text("business_name"))}
-                        {(Number(b, "saving") > 0 ? $"<strong>Save up to {EGP(Number(b, "saving"))}</strong>" : "")}
-                    </a>
-                    <div class='store-card-top'><span>{Encode(b.Text("business_type"))}</span>
-                        <span class='store-status{(isOpen ? " open" : "")}'>{(isOpen ? "Open" : "Closed")}</span></div>
-                    <h3><a href='{url}'>{Encode(b.Text("business_name"))}</a></h3>
-                    <p>{Encode(b.Text("zone_name"))} · {Encode(rating)}</p>
-                    <div class='store-card-foot'><span>{(local ? $"Est. {b.Number("expected_delivery_time")} min" : "Outside your delivery area")}</span>
-                        {Link(url, "View store", "text-link")}</div>
-                </article>
-                """;
-        }));
-        content += $"<section aria-labelledby='store-results'><h2 id='store-results'>{matches.Count} {(matches.Count == 1 ? "store" : "stores")}</h2>" +
-            (matches.Count == 0 ? Panel("No matching stores", "<p>Try another name, area, or category.</p>" + Link("/shop", "Reset filters")) :
-                $"<div class='role-grid catalog-grid'>{cards}</div>") + "</section>";
-        return html.Page(ctx, "Browse stores", content);
+        content += $"<section aria-labelledby='store-results'><div class='results-title'><h1 id='store-results'>{(term is null && selection is null ? "What’s nearby?" : Encode(selection ?? term))}</h1>" +
+            $"<span>{matches.Count} {(matches.Count == 1 ? "store" : "stores")}</span></div>" +
+            (matches.Count == 0 ? Panel("No matching stores", "<p>Try another name, area, or category.</p>" + Link("/shop", "Show all stores", "button")) :
+                "<div class='stores'>" + string.Concat(matches.Select((store, i) => StoreCard(ctx, store, $"/shop/business/{store.Number("business_id")}", zone, lazy: i > 2))) + "</div>") + "</section>";
+        return html.Page(ctx, "Browse stores", content + await CartBar(ctx, db));
     }
 
     private static string BrowseSelect(string label, string name, IEnumerable<(string Value, string Label)> options, string selected) =>
@@ -151,21 +148,25 @@ public static partial class Shop
         row.Number("stock") == 0 ? "<p class='status'>Sold out. Remove it to check out.</p>" :
         row.Number("stock") < row.Number("quantity") ? $"<p class='status'>Only {row.Number("stock")} left</p>" : "";
 
-    private static string CartLine(Row row, string action = "", string problem = "") => $"""
-        <article class='saved line'>
-            {ProductImage(row.Text("product_name"))}
-            <div><small>{Encode(row.Text("business_name"))}</small>
-            <h3>{Encode(row.Text("product_name"))}</h3>
-            {row.Number("quantity")} × {EGP(Number(row, "unit_price"))}
-            <div class='muted'>{Encode(row.Text("notes"))}</div>{problem}</div>
-            <div><strong>{EGP(Number(row, "line_total"))}</strong>{action}</div>
+    private static string CartLine(HttpContext ctx, Row row, string action = "", string problem = "") => $"""
+        <article class='line'>
+          {Plate(row, "plate small")}
+          <div class='line-text'><h3>{Encode(Name(ctx, row, "product_name"))}</h3>
+            <span class='muted'>{row.Number("quantity")} × {EGP(Number(row, "unit_price"))}</span>
+            {(row.Text("notes") is { Length: > 0 } notes ? $"<span class='note'>{Encode(notes)}</span>" : "")}{problem}</div>
+          <strong class='line-total'>{EGP(Number(row, "line_total"))}</strong>{(action.Length == 0 ? "" : $"<div class='line-actions'>{action}</div>")}
         </article>
         """;
+
+    // Each store cooks and sends its own part, so the lines are kept together by store.
+    private static string LinesByStore(HttpContext ctx, IEnumerable<Row> items, Func<Row, string> line) =>
+        string.Concat(items.GroupBy(row => row.Number("business_id")).Select(store =>
+            $"<section class='store-lines'><h2>{Encode(Name(ctx, store.First(), "business_name"))}</h2>{string.Concat(store.Select(line))}</section>"));
 
     private static string QuantityControls(HttpContext ctx, Html html, Row row)
     {
         int quantity = row.Number("quantity"), product = row.Number("product_id");
-        var name = row.Text("product_name");
+        var name = Name(ctx, row, "product_name");
         string Step(int to, string label, string aria) =>
             html.Post(ctx, "/shop/cart", Hidden("action", "set") + Hidden("product_id", product) + Hidden("quantity", to), label,
                 ariaLabel: aria, formClass: "qty-step");
@@ -178,27 +179,35 @@ public static partial class Shop
     private static async Task<IResult> Cart(HttpContext ctx, Html html, Database db)
     {
         var ct = ctx.RequestAborted;
-        var content = Heading("Customer", "My cart", "Review your items and choose how to pay.") +
+        var content = Heading("My cart", "Review your items and choose how to pay.") +
             Message(ctx, ("created", "Cart created."), ("added", "Product added to your cart."), ("removed", "Product removed."), ("updated", "Quantity updated."),
             ("reordered", "The available items of that order were copied into a new cart for the address you chose, and it is now your active address. Review them before checking out."));
         if (Profile(ctx).Number("active_address_id") == 0)
             return html.Page(ctx, "My cart", content + Notice("Choose an active address first.") + Link("/shop/addresses", "Manage addresses"));
         int cart = await ActiveCart(ctx, db);
-        var items = await db.QueryAsync("SELECT * FROM dbo.h_CartItems(@cart) ORDER BY business_name, product_name", ct, Int("@cart", cart));
-        if (items.Count == 0) return html.Page(ctx, "My cart", content + Panel("Your cart is empty", Link("/shop", "Find products", "button")));
-        content += "<div class='checkout'><div>" + string.Concat(items.Select(row =>
-            CartLine(row, QuantityControls(ctx, html, row) +
-                html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item"), Problem(row))));
-        content += $"<div class='sum'>Subtotal <strong>{EGP(items.Sum(row => Number(row, "line_total")))}</strong></div>" +
-            Link("/shop", "Continue shopping", "text-link") + "</div><div>";
+        var items = await db.QueryAsync("SELECT * FROM dbo.h_CartItems(@cart) ORDER BY business_name, business_id, product_name", ct, Int("@cart", cart));
+        if (items.Count == 0) return html.Page(ctx, "My cart", content + Panel("Your cart is empty", "<p>Choose a restaurant and add what you like.</p>" + Link("/shop", "Browse stores", "button")));
+        int stores = items.Select(row => row.Number("business_id")).Distinct().Count();
+        var subtotal = items.Sum(row => Number(row, "line_total"));
+        var fee = Number((await db.QueryAsync("SELECT delivery_fee FROM dbo.h_ZoneList WHERE zone_id = @zone", ct,
+            Int("@zone", Profile(ctx).Number("active_zone_id")))).Single(), "delivery_fee") * stores;
+        content += "<div class='checkout'><div>" + LinesByStore(ctx, items, row => CartLine(ctx, row, QuantityControls(ctx, html, row) +
+                html.Post(ctx, "/shop/cart", Hidden("action", "remove") + Hidden("product_id", row.Number("product_id")), "Remove item", formClass: "quiet"), Problem(row))) +
+            Link("/shop", "Continue shopping", "text-link") + "</div>";
         var cards = await MyCards(ctx, db);
         var vouchers = await db.QueryAsync("SELECT * FROM dbo.h_MyVouchers(@id) ORDER BY expiry_date, promo_code", ct, Int("@id", UserId(ctx)));
-        content += Panel("Payment", html.Post(ctx, "/shop/checkout/review", Pick("Payment method", "method", "Cash", "Card", "Wallet") +
+        var methods = "<fieldset class='choices'><legend>Payment method</legend>" + string.Concat(new[] { "Cash", "Card", "Wallet" }.Select(method =>
+            $"<label><input type='radio' name='method' value='{method}' required{(method == "Cash" ? " checked" : "")}><span>{method}</span></label>")) + "</fieldset>";
+        content += "<aside class='panel summary'><h2>Order total</h2>" +
+            $"<div class='sum'><span>Products</span> <span>{EGP(subtotal)}</span></div>" +
+            $"<div class='sum'><span>Delivery · {stores} {(stores == 1 ? "store" : "stores")}</span> <span>{EGP(fee)}</span></div>" +
+            $"<div class='sum total'><span>Total</span> <strong>{EGP(subtotal + fee)}</strong></div>" +
+            html.Post(ctx, "/shop/checkout/review", methods +
             Optional("Saved card", "card", cards.Select(c => (c.Text("card_id"), (c.Text("brand") is "Card" or "" ? "" : c.Text("brand") + " ") + "•••• " + c.Text("last_four_digits") + " · " + c.Text("card_holder_name"))), "No card") +
             Optional("Voucher", "voucher", vouchers.Select(v => (v.Text("voucher_id"), v.Text("promo_code") + " · " +
                 (v.Flag("is_percentage") ? $"{Number(v, "amount"):0.##}% off" : EGP(Number(v, "amount")) + " off") +
-                " · until " + Format(v.GetValueOrDefault("expiry_date")))), vouchers.Count == 0 ? "No vouchers yet" : "No voucher"), "Review order") +
-            Link("/shop/cards", "Manage saved cards", "text-link")) + "</div></div>";
+                " · until " + Format(v.GetValueOrDefault("expiry_date")))), vouchers.Count == 0 ? "No vouchers yet" : "No voucher"), "Review order", formClass: "main-action") +
+            Link("/shop/cards", "Manage saved cards", "text-link") + "</aside></div>";
         return html.Page(ctx, "My cart", content);
     }
 
@@ -244,7 +253,7 @@ public static partial class Shop
         var fields = Input("Cardholder name", "holder", 100) +
             Input("16-digit card number", "number", 16, "password", extra: "inputmode='numeric' pattern='[0-9]{16}' autocomplete='off'") +
             Input("Expiration date", "expires", type: "date", extra: $"min='{Clock.Today:yyyy-MM-dd}'");
-        return html.Page(ctx, "Saved cards", Heading("Customer", "Saved cards", "Dawra keeps only the brand and last four digits of a card, never the full number.") +
+        return html.Page(ctx, "Saved cards", Heading("Saved cards", "Dawra keeps only the brand and last four digits of a card, never the full number.") +
             Message(ctx, ("saved", "Card saved.")) + Table("My cards", saved, ("card_holder_name", "Cardholder"), ("brand", "Brand"), ("last_four_digits", "Last four digits"),
                 ("expiration_date", "Expires")) + Panel("Add a card", html.Post(ctx, "/shop/cards", fields, "Save card")));
     }
@@ -286,19 +295,20 @@ public static partial class Shop
         var quote = new Quote(UserId(ctx), cart, voucher, method, card, QuoteItems(items), total,
             Profile(ctx).Text("active_address"), Profile(ctx).Number("active_zone_id"));
         string token = protection.CreateProtector("Shop.Checkout.v2").ToTimeLimitedDataProtector().Protect(JsonSerializer.Serialize(quote), TimeSpan.FromMinutes(10));
-        var lines = string.Concat(items.Select(item => CartLine(item)));
+        var lines = LinesByStore(ctx, items, item => CartLine(ctx, item));
         var wallet = Number(Profile(ctx), "wallet_balance");
         bool walletShort = method == "Wallet" && wallet < total;
-        var summary = Panel("Order total", $"""
-            <div class='sum'>Products <span>{EGP(subtotal)}</span></div>
-            <div class='sum'>Delivery · {groups.Length} {(groups.Length == 1 ? "store" : "stores")} <span>{EGP(fee * groups.Length)}</span></div>
-            """ + (chosen is null ? "" : $"<div class='sum saving'>Voucher {Encode(chosen.Text("promo_code"))} <span>−{EGP(discount)}</span></div>") + $"""
-            <div class='sum'>Total · {Encode(method)} <strong>{EGP(total)}</strong></div>
+        var summary = "<aside class='panel summary'><h2>Order total</h2>" + $"""
+            <div class='sum'><span>Products</span> <span>{EGP(subtotal)}</span></div>
+            <div class='sum'><span>Delivery · {groups.Length} {(groups.Length == 1 ? "store" : "stores")}</span> <span>{EGP(fee * groups.Length)}</span></div>
+            """ + (chosen is null ? "" : $"<div class='sum saving'><span>Voucher {Encode(chosen.Text("promo_code"))}</span> <span>−{EGP(discount)}</span></div>") + $"""
+            <div class='sum total'><span>Total · {Encode(method)}</span> <strong>{EGP(total)}</strong></div>
             """ + (method == "Wallet" ? $"<p class='muted'>Wallet balance {EGP(wallet)}</p>" : "") +
             (walletShort ? Notice("Your wallet balance does not cover this total. Go back and pay Cash or by card.") + Link("/shop/cart", "← Back to cart", "button")
-                : html.Post(ctx, "/shop/checkout/place", Hidden("quote", token), "Place order")));
-        return html.Page(ctx, "Review order", Heading("Checkout", "Review your order", Profile(ctx).Text("active_address")) +
-            $"<div class='checkout'><div>{lines}{Link("/shop/cart", "← Back to cart", "text-link")}</div>{summary}</div>");
+                : html.Post(ctx, "/shop/checkout/place", Hidden("quote", token), "Place order", formClass: "main-action")) + "</aside>";
+        return html.Page(ctx, "Review order", Heading("Review your order") +
+            $"<div class='checkout'><div><p class='address still'>{Icon("pin")}<span class='address-text'><span>Delivering to</span> <strong>{Encode(Profile(ctx).Text("active_zone"))}</strong> <span>{Encode(Profile(ctx).Text("active_address"))}</span></span></p>" +
+            $"{lines}{Link("/shop/cart", "← Back to cart", "text-link")}</div>{summary}</div>");
     }
 
     private static async Task<(List<Row> Items, decimal Subtotal, decimal Fee, decimal Discount)> ReadQuote(HttpContext ctx, Database db, int cart, int? voucher)
@@ -346,49 +356,35 @@ public static partial class Shop
 
     private static string FavoriteForm(HttpContext ctx, Html html, int item, string type, bool saved, int? business = null) =>
         html.Post(ctx, "/shop/favorites", Hidden("item_id", item) + Hidden("item_type", type) + Hidden("business_id", business) +
-            Hidden("source", ctx.Request.Path.StartsWithSegments("/shop/product") ? "product" : ""), saved ? "Remove favorite" : "♡ Save " + type.ToLowerInvariant());
+            Hidden("source", ctx.Request.Path.StartsWithSegments("/shop/product") ? "product" : ""), saved ? "Saved" : "Save",
+            ariaLabel: saved ? "Remove from favorites" : "Add to favorites", formClass: "favorite" + (saved ? " on" : ""));
 
     private static async Task<IResult> Favorites(HttpContext ctx, Html html, Database db)
     {
         var ct = ctx.RequestAborted;
         var favorite = await db.QueryAsync("SELECT * FROM dbo.My_Favorites(@id) ORDER BY business_name, product_name", ct, Int("@id", UserId(ctx)));
         var recommended = await db.QueryAsync("SELECT * FROM dbo.Recommended_Products(@id)", ct, Int("@id", UserId(ctx)));
-        var content = Heading("Customer", "Favorites", "See saved products and recommendations from your order history.") +
+        var content = Heading("Favorites", "See saved products and recommendations from your order history.") +
             Message(ctx, ("favorite", "Favorites updated."));
         var stores = await db.QueryAsync("""
-            SELECT b.business_id, b.name, b.status FROM dbo.Favorite_Business f
+            SELECT b.business_id, b.name, b.name_ar, b.image, b.status FROM dbo.Favorite_Business f
             JOIN dbo.Business b ON b.business_id = f.business_id
             WHERE f.customer_id = @id ORDER BY b.name
             """, ct, Int("@id", UserId(ctx)));
-        content += "<h2>Saved stores</h2>";
-        if (stores.Count == 0) content += "<p>Save a store from its menu to find it here.</p>";
-        foreach (var store in stores)
+        string Saved(Row row, int id, string type, string key, string url, bool available)
         {
-            int id = store.Number("business_id");
-            var name = store.Text("name");
-            content += "<article class='saved'>" + StoreImage(name) +
-                (store.Text("status") == "Active" ? Link($"/shop/business/{id}", name, "text-link") : Encode(name) + " · Unavailable") +
-                FavoriteForm(ctx, html, id, "Business", true) + "</article>";
+            var name = Encode(Name(ctx, row, key));
+            return $"<article class='saved'>{Plate(row, "plate small")}<h3>{(available ? $"<a href='{url}/{id}'>{name}</a>" : name + " <small>Unavailable</small>")}</h3>" +
+                FavoriteForm(ctx, html, id, type, true) + "</article>";
         }
-        content += "<h2>Saved products</h2>";
-        if (favorite.Count == 0) content += "<p>No saved products yet.</p>" + Link("/shop", "Browse stores");
-        foreach (var product in favorite)
-        {
-            int id = product.Number("product_id");
-            var name = product.Text("product_name");
-            content += "<article class='saved'>" + ProductImage(name) +
-                (product.Flag("is_orderable") ? Link($"/shop/product/{id}", name, "text-link") : Encode(name) + " · Unavailable") +
-                FavoriteForm(ctx, html, id, "Product", true) + "</article>";
-        }
+        content += "<section><h2>Saved stores</h2>" + (stores.Count == 0 ? "<p class='muted'>Save a store from its menu to find it here.</p>" :
+            "<div class='saved-list'>" + string.Concat(stores.Select(s => Saved(s, s.Number("business_id"), "Business", "name", "/shop/business", s.Text("status") == "Active"))) + "</div>") + "</section>";
+        content += "<section><h2>Saved products</h2>" + (favorite.Count == 0 ? "<p class='muted'>No saved products yet.</p>" + Link("/shop", "Browse stores") :
+            "<div class='saved-list'>" + string.Concat(favorite.Select(p => Saved(p, p.Number("product_id"), "Product", "product_name", "/shop/product", p.Flag("is_orderable")))) + "</div>") + "</section>";
         if (recommended.Count > 0)
-        {
-            content += "<h2>Recommended products</h2><div class='menu'>";
-            foreach (var row in recommended)
-                content += $"<a class='dish' href='/shop/product/{row.Number("product_id")}'>{ProductImage(row.Text("product_name"))}" +
-                    $"<div><small>{Encode(row.Text("business_name"))}</small><h3>{Encode(row.Text("product_name"))}</h3>" +
-                    $"{EGP(Number(row, "final_price"))}</div></a>";
-            content += "</div>";
-        }
+            content += "<section><h2>Recommended products</h2><div class='menu'>" + string.Concat(recommended.Select(row =>
+                $"<article class='dish'><a href='/shop/product/{row.Number("product_id")}'><span class='dish-text'><h3>{Encode(Name(ctx, row, "product_name"))}</h3>" +
+                $"<span class='about'>{Encode(Name(ctx, row, "business_name"))}</span><span class='price'><strong>{EGP(Number(row, "final_price"))}</strong></span></span>{Plate(row)}</a></article>")) + "</div></section>";
         return html.Page(ctx, "Favorites", content);
     }
 

@@ -40,6 +40,9 @@ internal static class Flow
     }
     public static string Value(object? value) => $"value='{Encode(value)}'";
     public static string EGP(decimal value) => $"EGP {value.ToString("0.00", CultureInfo.InvariantCulture)}";
+    // A name or description from the database: the Arabic one on Arabic pages when there is one.
+    public static string Name(HttpContext context, Row row, string key) =>
+        Localizer.IsArabic(context) && row.Text(key + "_ar") is { Length: > 0 } arabic ? arabic : row.Text(key);
     public static decimal Number(Row row, string key) => Convert.ToDecimal(row.GetValueOrDefault(key), CultureInfo.InvariantCulture);
     public static IEnumerable<(string Value, string Label)> Options(IEnumerable<Row> rows, string value, string label) =>
         rows.Select(row => (row.Text(value), row.Text(label)));
@@ -59,19 +62,18 @@ internal static class Flow
         return int.TryParse(result, out int code) && code < 0 ? Notice(Messages.For(context.Request.Query["about"].ToString(), code)) : "";
     }
     public static IResult Unavailable(HttpContext context, Html html) => html.Page(context, "Database connection required",
-        Heading("SQL Server", "Database connection required", "Configure SQL Server, then reopen this page.") + Link("/", "Back to start"), 503);
+        Heading("Database connection required", "Configure SQL Server, then reopen this page.") + Link("/", "Back to start"), 503);
 
     public static string Navigation(HttpContext context)
     {
-        string Item(string url, string label) => NavLink(context, url, label);
+        string Item(string url, string label, string icon) => NavLink(context, url, label, icon: icon);
         if (context.User.IsInRole("Customer"))
-            return Item("/shop", "Browse") +
-                NavLink(context, "/shop/cart", "Cart", context.Items["ShopProfile"] is Row profile ? profile.Number("cart_items") : 0) +
-                Item("/shop/orders", "Orders")
-                + Item("/shop/favorites", "Saved") + Item("/shop/addresses", "Addresses");
-        if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Manage business") + Item("/partner/reports", "Reports");
-        if (context.User.IsInRole("Rider")) return Item("/rider/reports", "History & earnings");
-        if (context.User.IsInRole("Admin")) return Item("/admin/manage", "Manage") + Item("/admin/reports", "Reports");
+            return Item("/shop", "Browse", "browse") +
+                NavLink(context, "/shop/cart", "Cart", context.Items["ShopProfile"] is Row profile ? profile.Number("cart_items") : 0, "cart") +
+                Item("/shop/orders", "Orders", "orders");
+        if (context.User.IsInRole("Partner")) return Item("/partner/manage", "Manage business", "manage") + Item("/partner/reports", "Reports", "reports");
+        if (context.User.IsInRole("Rider")) return Item("/rider/reports", "History & earnings", "reports");
+        if (context.User.IsInRole("Admin")) return Item("/admin/manage", "Manage", "manage") + Item("/admin/reports", "Reports", "reports");
         return "";
     }
 }

@@ -26,7 +26,7 @@ internal static class PartnerManagement
         if (!db.IsConfigured) return Unavailable(c, html);
         var business = (await Business(c, db)).SingleOrDefault();
         string Form(string action, string body, string button) => html.Post(c, Path, Hidden("action", action) + body, button);
-        var content = Heading("Partner", "Manage business", "Register your business and manage its products.") +
+        var content = Heading("Manage business", "Register your business and manage its products.") +
             Message(c, ("registered", "Business submitted for approval."), ("saved", "Changes saved."), ("phone-removed", "Phone number removed."), ("phone-added", "Phone number added."));
         if (business is null || business.Text("status") == "Rejected")
         {

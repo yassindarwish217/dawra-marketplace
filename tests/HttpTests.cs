@@ -24,7 +24,7 @@ public class HttpTests(DawraApp app) : IClassFixture<DawraApp>
     [InlineData("/")]
     [InlineData("/login/customer")]
     [InlineData("/register/partner")]
-    [InlineData("/assets/style.css")]
+    [InlineData("/dawra.css")]
     [InlineData("/assets/app.js")]
     public async Task PublicPagesLoadWithSecurityHeaders(string path)
     {
