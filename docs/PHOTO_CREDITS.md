@@ -158,7 +158,7 @@ The store and dish photos come from [Unsplash](https://unsplash.com) under the [
 | `stores/masala-lane.jpg` | [Zoshua Colah](https://unsplash.com/@zoshuacolah) | [Photo](https://unsplash.com/photos/YNMLJcE9sdk) |
 | `stores/nile-kitchen.jpg` | [Takashi Yamada](https://unsplash.com/@tkcymd) | [Photo](https://unsplash.com/photos/YNfDiSsuU_E) |
 | `stores/palm-table.jpg` | [Christopher Chung](https://unsplash.com/@christopher_chung_photography) | [Photo](https://unsplash.com/photos/Avi5cKHSLw8) |
-| `stores/patty-nine.jpg` | [Dan Gold](https://unsplash.com/@danielcgold) | [Photo](https://unsplash.com/photos/E6HjQaB7UEA) |
+| `stores/patty-nine.jpg` | [sk](https://unsplash.com/@rollelflex_graphy726) | [Photo](https://unsplash.com/photos/CK6tjAIMJWM) |
 | `stores/semolina-street.jpg` | [Kelsey Curtis](https://unsplash.com/@kelseycurtis) | [Photo](https://unsplash.com/photos/3w1wA) |
 | `stores/sham-corner.jpg` | [Nicola Zhukov](https://unsplash.com/@nicolazhukov) | [Photo](https://unsplash.com/photos/1r_A0hlYVNE) |
 | `stores/sokkar-sweets.jpg` | [Encal Media](https://unsplash.com/@encal22) | [Photo](https://unsplash.com/photos/lzmJLQj75Dc) |

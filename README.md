@@ -1,16 +1,16 @@
 # Dawra
 
-A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**. Customers can combine restaurant and pharmacy items in one checkout. Each store accepts its own portion, and riders deliver the portions independently. The whole interface works in English and Arabic (right to left), in light and dark themes, and runs anywhere with `docker compose up`.
+A Cairo delivery marketplace built with **C# · ASP.NET Core 10 · SQL Server**. The demo has 16 open restaurants and a pharmacy in four areas of Cairo, with real food photos. Customers can combine restaurant and pharmacy items in one checkout. Each store accepts its own portion, and riders deliver the portions independently. The whole interface works in English and Arabic (right to left), in light and dark themes, and runs anywhere with `docker compose up`.
 
 [Run locally](#run-locally) · [Try an order](#try-an-order) · [Architecture](#architecture) · [Database design](#database-design) · [Tests](#tests)
 
-![Dawra homepage with the Cairo courier artwork and the four roles](docs/screenshots/homepage.jpg)
+![Dawra homepage with the courier artwork, round dish photos and restaurants from every area](docs/screenshots/homepage.jpg)
 
 ## What each role can do
 
 | Role | Features |
 | --- | --- |
-| Customer | Search and filter by area, category, availability or promotion. Add items in one tap from a store menu, see the cart count in the menu bar, save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
+| Customer | Tap a kind of food or search for a dish in English or Arabic, then filter by area, opening hours or offers. Add items in one tap from a store menu, see the cart count in the menu bar, save favorites and addresses, change quantities in the cart, apply vouchers, follow each part of an order live, reorder and review purchases. |
 | Partner | A kitchen board with New, Preparing, Rider coming and On the way columns, ticket timers and late-order warnings. Manage stock, discounts, phones and website, and inspect sales by product. |
 | Rider | A phone-first screen: one switch to go online, today's numbers and a job card per delivery with the store-to-door route. Deliveries arrive by themselves while online. |
 | Admin | A Cairo zone health map, business approvals, vouchers, customer access, an activity log of admin actions, and reports. Zone admins have a narrower scope than super admins. |
@@ -28,17 +28,17 @@ Change these in `appsettings.json`: `Orders:DispatchSeconds`, `Orders:AutoCancel
 
 Captured from the current version with the demo data.
 
-![Customer browsing restaurants and a pharmacy in Maadi, with offers and one-tap delivery details](docs/screenshots/browse.jpg)
+![Browsing the restaurants of Maadi: address, search, kinds of food, then stores with photos](docs/screenshots/browse.jpg)
 
-| [Partner kitchen board](docs/screenshots/partner.jpg) | [Rider phone screen](docs/screenshots/rider.jpg) |
-| --- | --- |
-| ![Nile Kitchen with a new order waiting on the kitchen board](docs/screenshots/partner.jpg) | ![Rider job card with the store-to-door route](docs/screenshots/rider.jpg) |
+![A store page with its cover photo, menu sections and dish photos](docs/screenshots/store.jpg)
 
-| [Arabic, dark theme](docs/screenshots/arabic-dark.jpg) | [Admin zone health, dark theme](docs/screenshots/admin.jpg) |
-| --- | --- |
-| ![The store list in Arabic, right to left, in the dark theme](docs/screenshots/arabic-dark.jpg) | ![Admin operations page with the Cairo zone health map](docs/screenshots/admin.jpg) |
+| Browse | Store | Cart | Tracking, Arabic | Rider |
+| --- | --- | --- | --- | --- |
+| ![Phone: browse](docs/screenshots/phone-browse.jpg) | ![Phone: store menu with the cart bar](docs/screenshots/phone-store.jpg) | ![Phone: cart with the price summary](docs/screenshots/phone-cart.jpg) | ![Phone: order steps in Arabic, right to left](docs/screenshots/phone-tracking.jpg) | ![Phone: rider job card with the store-to-door route](docs/screenshots/rider.jpg) |
 
-[Order tracking in Arabic](docs/screenshots/delivery.jpg) · [Mobile order history](docs/screenshots/mobile-history.jpg)
+| Partner kitchen board | Arabic, dark theme | Admin, dark theme |
+| --- | --- | --- |
+| ![Nile Kitchen with a new order waiting on the kitchen board](docs/screenshots/partner.jpg) | ![The store list in Arabic, right to left, in the dark theme](docs/screenshots/arabic-dark.jpg) | ![Admin operations page with the Cairo zone health map](docs/screenshots/admin.jpg) |
 
 ## Run locally
 
@@ -51,7 +51,7 @@ cp .env.example .env    # then choose your own SQL Server password in .env
 docker compose up --build
 ```
 
-Open [Dawra](http://127.0.0.1:5089/). The first start creates the `DawraDemo` database, installs the schema and the demo data, and applies every migration in [database/migrations](database/migrations). Later starts keep your data and only apply new migrations. Stop with `docker compose stop`; `docker compose down -v` also deletes the database.
+Open [Dawra](http://127.0.0.1:5089/). The first start creates the `DawraDemo` database, installs the schema and the demo data, and applies every migration in [database/migrations](database/migrations). With demo data on, it also adds the restaurants in [database/demo](database/demo). Later starts keep your data and only apply new scripts. Stop with `docker compose stop`; `docker compose down -v` also deletes the database.
 
 ### With the .NET SDK and your own SQL Server
 
@@ -73,7 +73,7 @@ Choose the matching role on the homepage. All four accounts use the public demo 
 | --- | --- | --- | --- |
 | `customer_demo` | `partner_demo` | `rider_demo` | `admin_demo` |
 
-The seed provides 24 fictional accounts, eight businesses, 20 products priced in EGP and eight orders. Order dates are relative to setup time.
+The seed provides 40 fictional accounts, 20 businesses (four open restaurants in each area, a pharmacy, and three that are pending, suspended or rejected), 148 products priced in EGP and eight orders. The 12 newer restaurants each have a partner with the same password, such as `partner_shamcorner_demo` or `partner_pattynine_demo`; the user directory lists them all. Order dates are relative to setup time.
 
 ## Try an order
 
@@ -105,9 +105,9 @@ flowchart LR
 | [Customer](Features/Customer) | Storefront, signed checkout quotes, order history and feedback |
 | [Operations](Features/Operations) | Workspaces, business management, admin controls and reports |
 | [Platform](Features/Platform) | Background dispatch and auto-cancel, live page updates, `/health`, password change, the read-only `/api/v1` and language and theme switches |
-| [Presentation](Presentation) and [wwwroot](wwwroot) | Shared page components, messages, the Arabic translator ([Localizer.cs](Presentation/Localizer.cs) with [ar.tsv](Localization/ar.tsv)), the [dusk design layer](wwwroot/dawra.css) and self-hosted fonts |
+| [Presentation](Presentation) and [wwwroot](wwwroot) | Shared page components, messages, the Arabic translator ([Localizer.cs](Presentation/Localizer.cs) with [ar.tsv](Localization/ar.tsv)), one [stylesheet](wwwroot/dawra.css) for every page, self-hosted fonts and the [photos](docs/PHOTO_CREDITS.md) |
 | [Database.cs](Infrastructure/Database.cs) | Connection lifetime, typed parameters, serializable transactions, deadlock retry for reads and writes, and the admin audit log, which leaves out passwords and contact details |
-| [DatabaseSetup.cs](Infrastructure/DatabaseSetup.cs) | Creates, seeds and upgrades the database at startup: baseline, numbered [migrations](database/migrations), then [objects.sql](database/objects.sql) |
+| [DatabaseSetup.cs](Infrastructure/DatabaseSetup.cs) | Creates, seeds and upgrades the database at startup: baseline, numbered [migrations](database/migrations), then [objects.sql](database/objects.sql), and the [demo restaurants](database/demo) when demo data is on |
 
 ## Database design
 
@@ -130,7 +130,7 @@ erDiagram
     SubOrder ||--o| Feedback : receives
 ```
 
-- **Checkout integrity.** The server protects a quote for ten minutes. SQL rechecks the customer, address, items and total inside the checkout transaction. A unique cart reference prevents a second order from the same cart.
+- **Checkout integrity.** The server protects a quote for ten minutes. SQL rechecks the customer, address, items and total inside the checkout transaction. A unique cart reference prevents a second order from the same cart. Checkouts in one delivery area take turns, so when 50 people buy the last 10 portions at the same moment, 10 get them and 40 see that the stock changed.
 - **Inventory.** Checkout deducts stock. A cancellation trigger restores units for the affected store. Partner stock edits check the previously displayed quantity and leave room for returns from pending orders. Suspending a store pauses its products. After reinstatement, the partner must reactivate the items they want to list.
 - **Delivery.** Each order has at most one suborder per store. Each suborder has at most one delivery and one customer review. New riders start offline, and a rider holds at most three live deliveries.
 
@@ -152,4 +152,4 @@ dotnet test tests/Dawra.Tests.csproj -c Release
 
 ## Demo boundaries
 
-Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. Schema changes ship as numbered migrations, applied automatically at startup. Listing images come from a bundled set mapped by name, with a fallback illustration for new products. Mobile captures use Edge device emulation.
+Keep the demo on loopback and use fictional information. Card and wallet payments are simulated. The public accounts have individually salted hashes but share a known password. Schema changes ship as numbered migrations, applied automatically at startup. The restaurants are invented. Each store and dish keeps its photo and Arabic name in the database; the photos are from Unsplash and are listed in [docs/PHOTO_CREDITS.md](docs/PHOTO_CREDITS.md). Products a partner adds show a plain plate, because there is no photo upload yet. The screenshots were taken with WebKit, the engine of Safari.
